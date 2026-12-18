@@ -1,0 +1,5303 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>キューブ解法ガイド</title>
+<meta name="claude:search" content="2×2・3×3・4×4のルービックキューブを揃える手順を案内するアプリ。カメラや写真から6面の色を読み取り（手入力も可）、解法を計算して、3Dアニメーションで1手ずつ再生する。ルービックキューブソルバー、キューブ解法アプリ。">
+<meta name="theme-color" content="#1c2230">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+:root {
+  /* 落ち着いた濃紺の作業台に、キューブの色が映えるようにする。アクセントは黄色寄りの橙。 */
+  --bg: #f3f4f7;
+  --surface: #ffffff;
+  --surface-2: #e9ebf1;
+  --ink: #1c2230;
+  --ink-soft: #596170;
+  --line: #d3d7e0;
+  --accent: #e2731c;
+  --accent-ink: #ffffff;
+  --good: #1b8a4c;
+  --warn: #c0392b;
+  --font-body: "Noto Sans JP", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius: 12px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #151a24; --surface: #1c2230; --surface-2: #262e3f; --ink: #eef0f5; --ink-soft: #a9b0bf; --line: #39425a; --accent: #f08a2e; --accent-ink: #1c1206;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #151a24; --surface: #1c2230; --surface-2: #262e3f; --ink: #eef0f5; --ink-soft: #a9b0bf; --line: #39425a; --accent: #f08a2e; --accent-ink: #1c1206;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.6; -webkit-tap-highlight-color: transparent;
+  padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+h1, h2, h3 { text-wrap: balance; margin: 0 0 8px; line-height: 1.3; }
+h1 { font-size: 1.5rem; } h2 { font-size: 1.3rem; } h3 { font-size: 1.05rem; margin-top: 20px; }
+p { margin: 0 0 12px; }
+.lead { color: var(--ink-soft); }
+.note { color: var(--ink-soft); font-size: 0.9rem; }
+.small { font-size: 0.85rem; }
+.mono { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+.hidden { display: none !important; }
+
+.topbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+.topbar-title { flex: 1; font-weight: 700; text-align: center; }
+.iconbtn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-size: 1.1rem; cursor: pointer; }
+.iconbtn:focus-visible, .btn:focus-visible, .card:focus-visible, .sticker:focus-visible, .chip:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+.view { display: block; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin: 16px 0; }
+.card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; color: var(--ink); font-family: inherit; }
+.card:hover { border-color: var(--accent); }
+.card-canvas { width: 140px; height: 140px; }
+.card-title { font-size: 1.3rem; font-weight: 700; }
+.card-sub { font-size: 0.85rem; color: var(--ink-soft); text-align: center; }
+.help { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; }
+.help summary { cursor: pointer; font-weight: 500; }
+.help ol { padding-left: 20px; }
+.linkbtn { background: none; border: none; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; padding: 0; }
+
+.btn { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-weight: 500; cursor: pointer; min-height: 44px; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.ghost { background: transparent; }
+.btn.big { font-size: 1.3rem; min-width: 72px; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btnrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; align-items: center; }
+.btnrow.space { justify-content: space-between; }
+.range-label { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-soft); font-size: 0.9rem; }
+.range-label input { width: 140px; }
+
+/* スキャン */
+.scan-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 820px) { .scan-grid { grid-template-columns: 3fr 2fr; } }
+.camera-box { position: relative; width: 100%; aspect-ratio: 4 / 3; background: #0b0d12; border-radius: var(--radius); overflow: hidden; }
+.camera-box video, .camera-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#overlay { touch-action: none; }
+.camera-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; color: #fff; background: rgba(0,0,0,0.55); font-size: 0.95rem; }
+.face-steps { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.step { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 0.85rem; background: var(--surface); color: var(--ink-soft); }
+.step.done { background: var(--good); color: #fff; border-color: var(--good); }
+.step.current { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.hint { display: flex; gap: 12px; align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; }
+#hint-canvas { width: 150px; height: 150px; flex: none; }
+.hint-text { font-size: 0.95rem; }
+.hint-text strong { color: var(--accent); }
+
+/* 展開図 */
+.net { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; max-width: 520px; width: 100%; margin: 12px auto; }
+.net.small { max-width: 320px; }
+.face { display: grid; gap: 2px; background: var(--line); padding: 2px; border-radius: 6px; position: relative; align-self: start; }
+.face .face-label { position: absolute; left: 4px; top: 2px; font-size: 0.7rem; color: #000; opacity: 0.6; pointer-events: none; z-index: 1; }
+.face[data-f="0"] { grid-column: 2; grid-row: 1; }
+.face[data-f="4"] { grid-column: 1; grid-row: 2; }
+.face[data-f="2"] { grid-column: 2; grid-row: 2; }
+.face[data-f="1"] { grid-column: 3; grid-row: 2; }
+.face[data-f="5"] { grid-column: 4; grid-row: 2; }
+.face[data-f="3"] { grid-column: 2; grid-row: 3; }
+.sticker { border: none; border-radius: 3px; background: #8b8f98; cursor: pointer; padding: 0; min-width: 0; min-height: 0; width: 100%; aspect-ratio: 1; display: block; }
+.sticker.low { box-shadow: inset 0 0 0 2px var(--warn); }
+.palette { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.chip { width: 44px; height: 44px; border-radius: 10px; border: 2px solid var(--line); cursor: pointer; position: relative; }
+.chip.selected { border-color: var(--ink); box-shadow: 0 0 0 3px var(--accent); }
+.chip span { position: absolute; bottom: -18px; left: 0; right: 0; text-align: center; font-size: 0.7rem; color: var(--ink-soft); }
+.counts { display: flex; gap: 10px; flex-wrap: wrap; margin: 24px 0 8px; font-size: 0.9rem; }
+.counts .c { display: inline-flex; align-items: center; gap: 4px; }
+.counts .c i { width: 14px; height: 14px; border-radius: 3px; display: inline-block; border: 1px solid rgba(0,0,0,0.2); }
+.counts .c.bad { color: var(--warn); font-weight: 700; }
+.msg { min-height: 24px; color: var(--warn); font-weight: 500; }
+.msg.ok { color: var(--good); }
+.review-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 820px) { .review-grid { grid-template-columns: 3fr 2fr; } }
+
+/* 解法 */
+.solve-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 820px) { .solve-grid { grid-template-columns: 3fr 2fr; } }
+#solve-canvas { width: 100%; aspect-ratio: 4 / 3; max-height: 60vh; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); display: block; }
+.now { display: flex; align-items: baseline; gap: 14px; margin: 10px 0 4px; }
+.now-move { font-size: 2.2rem; font-weight: 700; min-width: 2.5em; font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; }
+.now-desc { color: var(--ink-soft); }
+.controls { display: flex; gap: 8px; justify-content: center; margin: 6px 0; }
+.progress { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; }
+.progress .bar { height: 100%; width: 0; background: var(--accent); transition: width 0.2s; }
+.phases { display: flex; flex-direction: column; gap: 10px; max-height: 60vh; overflow-y: auto; padding-right: 4px; }
+.phase { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; }
+.phase h4 { margin: 0 0 6px; font-size: 0.95rem; display: flex; justify-content: space-between; }
+.phase h4 span { color: var(--ink-soft); font-weight: 400; }
+.moves { display: flex; flex-wrap: wrap; gap: 4px; }
+.mv { font-family: ui-monospace, Menlo, monospace; font-size: 0.9rem; padding: 2px 7px; border-radius: 6px; background: var(--surface-2); border: 1px solid transparent; cursor: pointer; color: var(--ink); }
+.mv.done { opacity: 0.45; }
+.mv.current { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.phase.current { border-color: var(--accent); }
+
+.palette-edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.palette-edit label { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+.palette-edit input[type="color"] { width: 44px; height: 34px; border: none; background: none; }
+
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; z-index: 20; max-width: 90vw; }
+@media (prefers-reduced-motion: reduce) { .progress .bar { transition: none; } }
+
+</style>
+</head>
+<body>
+<header class="topbar">
+  <button class="iconbtn" id="btn-home" title="ホーム" aria-label="ホーム">⌂</button>
+  <div class="topbar-title" id="topbar-title">キューブ解法ガイド</div>
+  <button class="iconbtn" id="btn-settings" title="設定" aria-label="設定">⚙</button>
+</header>
+
+<main id="main">
+  <!-- ホーム -->
+  <section id="view-home" class="view">
+    <h1>どのキューブを揃えますか？</h1>
+    <p class="lead">カメラまたは写真で 6 面の色を読み取ると、揃えるまでの手順を 3D アニメーションで 1 手ずつ案内します。</p>
+    <div class="cards">
+      <button class="card" data-n="2"><canvas class="card-canvas" width="160" height="160"></canvas><span class="card-title">2×2</span><span class="card-sub">最短手順（11 手以内）</span></button>
+      <button class="card" data-n="3"><canvas class="card-canvas" width="160" height="160"></canvas><span class="card-title">3×3</span><span class="card-sub">2 段階法（約 20 手）</span></button>
+      <button class="card" data-n="4"><canvas class="card-canvas" width="160" height="160"></canvas><span class="card-title">4×4</span><span class="card-sub">センター → エッジ → 3×3 として仕上げ</span></button>
+    </div>
+    <details class="help">
+      <summary>使い方</summary>
+      <ol>
+        <li>サイズを選び、画面の案内に従って 6 面を順にカメラに向けます（持ち方を変えないのがコツです）。</li>
+        <li>読み取り結果を確認し、違う色があればタップして直します。</li>
+        <li>「解法を計算」を押すと手順が表示され、3D アニメーションで 1 手ずつ再生できます。</li>
+      </ol>
+      <p class="note">記法: R=右面 L=左面 U=上面 D=下面 F=正面 B=後面。文字だけなら「その面を正面から見て時計回りに 90°」、「2」は 180°、「'」は反時計回り。4×4 では「Rw」が右の 2 層、「2R」が右から 2 層目だけを回します。</p>
+    </details>
+    <p class="note small"><button class="linkbtn" id="btn-demo">サンプル（ランダムな状態）で試す</button></p>
+  </section>
+
+  <!-- スキャン -->
+  <section id="view-scan" class="view hidden">
+    <div class="scan-grid">
+      <div class="scan-left">
+        <div class="camera-box" id="camera-box">
+          <video id="video" playsinline muted></video>
+          <canvas id="photo-canvas" class="hidden"></canvas>
+          <canvas id="overlay"></canvas>
+          <div class="camera-msg hidden" id="camera-msg"></div>
+        </div>
+        <div class="btnrow">
+          <button class="btn primary" id="btn-capture">この面を読み取る</button>
+          <label class="btn" for="file-input">写真を撮る / 選ぶ</label>
+          <input type="file" id="file-input" accept="image/*" capture="environment" class="hidden">
+          <button class="btn" id="btn-manual">手入力にする</button>
+        </div>
+        <div class="btnrow">
+          <label class="range-label" for="square-size">枠の大きさ <input type="range" id="square-size" min="30" max="100" value="62"></label>
+          <button class="btn ghost" id="btn-redo-face">この面をやり直す</button>
+        </div>
+      </div>
+      <div class="scan-right">
+        <div class="face-steps" id="face-steps"></div>
+        <div class="hint">
+          <canvas id="hint-canvas" width="220" height="220"></canvas>
+          <div class="hint-text" id="hint-text"></div>
+        </div>
+        <div class="net small" id="net-scan"></div>
+        <div class="btnrow">
+          <button class="btn primary hidden" id="btn-to-review">読み取り結果を確認</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 確認・修正 -->
+  <section id="view-review" class="view hidden">
+    <h2>読み取り結果の確認</h2>
+    <p class="lead">違う色のマスはタップして直せます。下の色を選んでからマスをタップすると、その色になります。</p>
+    <div class="review-grid">
+      <div class="net" id="net-review"></div>
+      <div class="review-side">
+        <div class="palette" id="palette"></div>
+        <div class="counts" id="counts"></div>
+        <div class="msg" id="review-msg"></div>
+        <div class="btnrow">
+          <button class="btn primary" id="btn-solve">解法を計算</button>
+          <button class="btn" id="btn-back-scan">スキャンに戻る</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 解法 -->
+  <section id="view-solve" class="view hidden">
+    <div class="solve-grid">
+      <div class="solve-left">
+        <canvas id="solve-canvas"></canvas>
+        <div class="now">
+          <div class="now-move" id="now-move">—</div>
+          <div class="now-desc" id="now-desc">計算中…</div>
+        </div>
+        <div class="controls">
+          <button class="btn" id="btn-first" title="最初へ">⏮</button>
+          <button class="btn" id="btn-prev" title="1 手戻る">◀</button>
+          <button class="btn primary big" id="btn-play" title="再生">▶</button>
+          <button class="btn" id="btn-next" title="1 手進む">▶|</button>
+          <button class="btn" id="btn-last" title="最後へ">⏭</button>
+        </div>
+        <div class="progress"><div class="bar" id="progress-bar"></div></div>
+        <div class="btnrow space">
+          <span id="progress-text" class="mono">0 / 0</span>
+          <label class="range-label" for="speed">速さ <input type="range" id="speed" min="1" max="10" value="5"></label>
+        </div>
+      </div>
+      <div class="solve-right">
+        <div class="phases" id="phases"></div>
+        <div class="btnrow">
+          <button class="btn" id="btn-restart">最初からやり直す</button>
+          <button class="btn ghost" id="btn-another">別のキューブ</button>
+        </div>
+        <p class="note">キューブの持ち方は、読み取り時の「正面(F)」が手前、「上面(U)」が上のままにしてください。画面の 3D 表示はドラッグで回せます（ダブルタップで戻る）。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section id="view-settings" class="view hidden">
+    <h2>設定</h2>
+    <h3>色の見本</h3>
+    <p class="lead">読み取りの基準になる 6 色です。お使いのキューブの色に近づけると認識が安定します。</p>
+    <div class="palette-edit" id="palette-edit"></div>
+    <div class="btnrow">
+      <button class="btn" id="btn-palette-reset">初期値に戻す</button>
+      <button class="btn primary" id="btn-settings-close">閉じる</button>
+    </div>
+    <h3>ライセンス</h3>
+    <p class="note">3×3 の解法計算に cube.js (MIT License, Petri Lehtinen / Ludovic Fernandez) を使用しています。</p>
+  </section>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+
+<script type="text/plain" id="worker-src">
+/*
+ * cubemodel.js - 汎用 N×N×N キューブモデル（2×2 / 3×3 / 4×4 共通）
+ *
+ * 面の番号:  U=0  R=1  F=2  D=3  L=4  B=5
+ * ステッカー(facelet)番号: face*N*N + row*N + col
+ *   各面の row/col の向きは Kociemba / cubejs と同じ展開図の向き:
+ *     U: 上から見て B が上, L が左     R: 右から見て U が上, F が左
+ *     F: 正面から見て U が上, L が左   D: 下から見て F が上, L が左
+ *     L: 左から見て U が上, B が左     B: 後ろから見て U が上, R が左
+ * 3D 座標系: x→R, y→U, z→F (右手系)。キュービー座標は 2 倍した整数で持つ。
+ */
+(function (root) {
+  'use strict';
+
+  const FACES = ['U', 'R', 'F', 'D', 'L', 'B'];
+  const NORMALS = [
+    [0, 1, 0],  // U
+    [1, 0, 0],  // R
+    [0, 0, 1],  // F
+    [0, -1, 0], // D
+    [-1, 0, 0], // L
+    [0, 0, -1], // B
+  ];
+
+  const cache = {};
+
+  function cross(a, b) {
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  }
+  function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+  // 面 f の法線方向から見て時計回りに 90° 回す回転（ベクトル用, 成分は整数）
+  function rotCW(n, v) {
+    // v' = -(n × v) + n (n·v)
+    const c = cross(n, v);
+    const d = dot(n, v);
+    return [-c[0] + n[0] * d, -c[1] + n[1] * d, -c[2] + n[2] * d];
+  }
+
+  function key(p, n) {
+    return p[0] + ',' + p[1] + ',' + p[2] + '|' + n[0] + ',' + n[1] + ',' + n[2];
+  }
+
+  // 幾何情報を構築
+  function geometry(N) {
+    if (cache[N]) return cache[N];
+    const count = 6 * N * N;
+    const M = N - 1; // 2倍座標での最大値 (= 2*(N-1)/2)
+    const pos = new Array(count);  // キュービー中心座標 (2倍)
+    const nrm = new Array(count);  // 法線
+    const face = new Uint8Array(count);
+    const row = new Uint8Array(count);
+    const col = new Uint8Array(count);
+    const lookup = new Map();
+    for (let f = 0; f < 6; f++) {
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          const i = f * N * N + r * N + c;
+          let p;
+          // 2倍座標: a = 2c-(N-1), b = 2r-(N-1)
+          const a = 2 * c - M, b = 2 * r - M;
+          switch (f) {
+            case 0: p = [a, M, b]; break;          // U: x=col, z=row(B→F)
+            case 1: p = [M, -b, -a]; break;        // R: z=-col(F→B), y=-row
+            case 2: p = [a, -b, M]; break;         // F
+            case 3: p = [a, -M, -b]; break;        // D: z=-row (F→B)
+            case 4: p = [-M, -b, a]; break;        // L: z=col (B→F)
+            case 5: p = [-a, -b, -M]; break;       // B: x=-col (R→L)
+          }
+          pos[i] = p; nrm[i] = NORMALS[f]; face[i] = f; row[i] = r; col[i] = c;
+          lookup.set(key(p, NORMALS[f]), i);
+        }
+      }
+    }
+    // 1層だけ時計回りに回す置換 layerPerm[f][d] : perm[i] = 移動先
+    const layerPerm = [];
+    for (let f = 0; f < 6; f++) {
+      layerPerm[f] = [];
+      const n = NORMALS[f];
+      const axis = n[0] !== 0 ? 0 : (n[1] !== 0 ? 1 : 2);
+      const sign = n[axis];
+      for (let d = 0; d < N; d++) {
+        const coord = sign * (M - 2 * d);
+        const perm = new Uint16Array(count);
+        for (let i = 0; i < count; i++) {
+          if (pos[i][axis] === coord) {
+            const p2 = rotCW(n, pos[i]);
+            const n2 = rotCW(n, nrm[i]);
+            const j = lookup.get(key(p2, n2));
+            if (j === undefined) throw new Error('geometry error');
+            perm[i] = j;
+          } else perm[i] = i;
+        }
+        layerPerm[f][d] = perm;
+      }
+    }
+    const g = { N, count, pos, nrm, face, row, col, layerPerm, lookup, moveCache: new Map() };
+    g.pieces = analyzePieces(g);
+    cache[N] = g;
+    return g;
+  }
+
+  // ピース解析: コーナー / エッジ(ウィング) / センター
+  function analyzePieces(g) {
+    const { N, count, pos, nrm } = g;
+    const M = N - 1;
+    const byCubie = new Map();
+    for (let i = 0; i < count; i++) {
+      const k = pos[i].join(',');
+      if (!byCubie.has(k)) byCubie.set(k, []);
+      byCubie.get(k).push(i);
+    }
+    const corners = [], edges = [], centers = [];
+    for (const [k, fl] of byCubie) {
+      const p = pos[fl[0]];
+      const onFace = fl.length;
+      if (onFace === 3) {
+        // U/D ステッカーを先頭に、外から見て時計回りに並べる
+        let a = fl.find(i => nrm[i][1] !== 0);
+        const rest = fl.filter(i => i !== a);
+        let b = rest[0], c = rest[1];
+        if (dot(cross(nrm[a], nrm[b]), p) > 0) { const t = b; b = c; c = t; }
+        corners.push({ facelets: [a, b, c], pos: p });
+      } else if (onFace === 2) {
+        edges.push({ facelets: fl.slice(), pos: p });
+      } else if (onFace === 1) {
+        centers.push(fl[0]);
+      }
+    }
+    // 安定した並び順にする
+    const sortKey = o => o.pos.join(',');
+    corners.sort((x, y) => sortKey(x) < sortKey(y) ? -1 : 1);
+    edges.sort((x, y) => sortKey(x) < sortKey(y) ? -1 : 1);
+    centers.sort((x, y) => x - y);
+    // エッジの並び: 同じ「エッジ位置(2面の組)」ごとにまとめる
+    for (const e of edges) {
+      const fa = g.face[e.facelets[0]], fb = g.face[e.facelets[1]];
+      e.faces = [fa, fb].sort((x, y) => x - y);
+      // facelets を faces の順に並べ替え
+      if (g.face[e.facelets[0]] !== e.faces[0]) e.facelets.reverse();
+      // エッジ軸方向の位置 t = p · (n_a × n_b)  (a<b の順)
+      const d = cross(nrm[e.facelets[0]], nrm[e.facelets[1]]);
+      e.t = dot(p3(e), d);
+      function p3(ed) { return ed.pos; }
+      // 4×4 ではウィングのキラリティ (t の符号) が piece の種類になる
+      e.chir = e.t > 0 ? 1 : (e.t < 0 ? -1 : 0);
+      // 位置ラベル (例 "UF") とエッジ位置 id
+      e.name = FACES[e.faces[0]] + FACES[e.faces[1]];
+    }
+    for (const c of corners) {
+      c.faces = c.facelets.map(i => g.face[i]);
+      c.name = c.faces.map(f => FACES[f]).join('');
+    }
+    return { corners, edges, centers };
+  }
+
+  // ---- 手順(ムーブ)の表現 ----
+  // move = { face: 0..5, layers: [depth...], amount: 1|2|3 }  amount は時計回り 90° の回数
+  // 記法:  R  R2  R'  Rw  Rw2  Rw'  2R (内側1層のみ)  3Rw(3層)  x y z (全体回転)
+  const MOVE_RE = /^(\d*)([URFDLBurfdlbxyz])(w?)(2|'|3)?$/;
+  const ROT_FACE = { x: 1, y: 0, z: 2 };
+
+  function parseMove(str, N) {
+    const m = MOVE_RE.exec(str.trim());
+    if (!m) throw new Error('不正な手順: ' + str);
+    let num = m[1] ? parseInt(m[1], 10) : 0;
+    let ch = m[2];
+    let wide = m[3] === 'w';
+    let amount = m[4] === '2' ? 2 : (m[4] === "'" || m[4] === '3') ? 3 : 1;
+    let layers;
+    let face;
+    if ('xyz'.indexOf(ch) >= 0) {
+      face = ROT_FACE[ch];
+      layers = []; for (let d = 0; d < N; d++) layers.push(d);
+      return { face, layers, amount, rotation: true, name: str.trim() };
+    }
+    if (ch === ch.toLowerCase()) { // 小文字 = wide (SiGN)
+      ch = ch.toUpperCase(); wide = true;
+    }
+    face = FACES.indexOf(ch);
+    if (wide) {
+      const n = num || 2;
+      layers = []; for (let d = 0; d < n; d++) layers.push(d);
+    } else if (num > 1) {
+      layers = [num - 1];
+    } else layers = [0];
+    return { face, layers, amount, name: str.trim() };
+  }
+
+  function moveName(mv) {
+    if (mv.rotation) {
+      const r = ['y', 'x', 'z'][mv.face];
+      return r + (mv.amount === 2 ? '2' : mv.amount === 3 ? "'" : '');
+    }
+    let s = '';
+    const L = mv.layers;
+    if (L.length === 1) {
+      s = (L[0] === 0 ? '' : (L[0] + 1)) + FACES[mv.face];
+    } else {
+      s = (L.length === 2 ? '' : L.length) + FACES[mv.face] + 'w';
+    }
+    return s + (mv.amount === 2 ? '2' : mv.amount === 3 ? "'" : '');
+  }
+
+  function identity(count) {
+    const p = new Uint16Array(count);
+    for (let i = 0; i < count; i++) p[i] = i;
+    return p;
+  }
+  function composePerm(a, b) { // 先に a, 次に b
+    const c = new Uint16Array(a.length);
+    for (let i = 0; i < a.length; i++) c[i] = b[a[i]];
+    return c;
+  }
+  function movePerm(N, mv) {
+    const g = geometry(N);
+    const k = mv.face + ':' + mv.layers.join('.') + ':' + mv.amount;
+    let p = g.moveCache.get(k);
+    if (p) return p;
+    let q = identity(g.count);
+    for (const d of mv.layers) {
+      for (let a = 0; a < mv.amount; a++) q = composePerm(q, g.layerPerm[mv.face][d]);
+    }
+    g.moveCache.set(k, q);
+    return q;
+  }
+  function applyPerm(state, perm) {
+    const out = new Uint8Array(state.length);
+    for (let i = 0; i < state.length; i++) out[perm[i]] = state[i];
+    return out;
+  }
+  function applyMoves(N, state, moves) {
+    let s = state;
+    for (const m of moves) {
+      const mv = typeof m === 'string' ? parseMove(m, N) : m;
+      s = applyPerm(s, movePerm(N, mv));
+    }
+    return s;
+  }
+  function parseAlg(str, N) {
+    return str.trim().split(/\s+/).filter(Boolean).map(t => parseMove(t, N));
+  }
+  function solvedState(N) {
+    const s = new Uint8Array(6 * N * N);
+    for (let i = 0; i < s.length; i++) s[i] = Math.floor(i / (N * N));
+    return s;
+  }
+  function isSolved(state, N) {
+    for (let f = 0; f < 6; f++) {
+      const c = state[f * N * N];
+      for (let i = 1; i < N * N; i++) if (state[f * N * N + i] !== c) return false;
+    }
+    return true;
+  }
+  function invertMoves(moves) {
+    return moves.slice().reverse().map(m => ({ face: m.face, layers: m.layers, amount: (4 - m.amount) % 4 || 0, rotation: m.rotation }))
+      .filter(m => m.amount !== 0);
+  }
+  // 同じ層の連続する手を結合 (R R → R2, R R' → 消去)
+  function simplify(moves) {
+    const out = [];
+    for (const m of moves) {
+      const last = out[out.length - 1];
+      if (last && last.face === m.face && last.layers.join() === m.layers.join() && !last.rotation && !m.rotation) {
+        const a = (last.amount + m.amount) % 4;
+        out.pop();
+        if (a !== 0) out.push({ face: m.face, layers: m.layers, amount: a });
+      } else out.push({ face: m.face, layers: m.layers, amount: m.amount, rotation: m.rotation });
+    }
+    // 2 回繰り返して連鎖的な消去にも対応
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (let i = 0; i + 1 < out.length; i++) {
+        const a = out[i], b = out[i + 1];
+        if (a.face === b.face && a.layers.join() === b.layers.join() && !a.rotation && !b.rotation) {
+          const am = (a.amount + b.amount) % 4;
+          out.splice(i, 2);
+          if (am !== 0) out.splice(i, 0, { face: a.face, layers: a.layers, amount: am });
+          changed = true; break;
+        }
+      }
+    }
+    return out;
+  }
+  function algToString(moves) { return moves.map(moveName).join(' '); }
+
+  // 乱数スクランブル (テスト用)
+  function randomScramble(N, len, rng) {
+    rng = rng || Math.random;
+    const moves = [];
+    let lastFace = -1;
+    for (let i = 0; i < len; i++) {
+      let f;
+      do { f = Math.floor(rng() * 6); } while (f === lastFace);
+      lastFace = f;
+      const amount = 1 + Math.floor(rng() * 3);
+      let layers = [0];
+      if (N >= 4 && rng() < 0.4) layers = [0, 1];
+      moves.push({ face: f, layers, amount });
+    }
+    return moves;
+  }
+
+  const CubeModel = {
+    FACES, NORMALS, geometry, parseMove, parseAlg, moveName, movePerm, applyPerm, applyMoves,
+    solvedState, isSolved, invertMoves, simplify, algToString, randomScramble, composePerm, identity,
+    cross, dot,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = CubeModel;
+  else root.CubeModel = CubeModel;
+})(typeof self !== 'undefined' ? self : globalThis);
+
+/*
+ * analysis.js - スキャン結果(色ラベル)の解析・検証・配色スキームの決定
+ *
+ * 入力の state は facelet ごとの「色ラベル」(0..5) の配列。
+ * ラベルは任意だが、解法計算では「面番号 (U=0,R=1,F=2,D=3,L=4,B=5)」に
+ * 揃えた状態を使うので、ラベル→面 の対応 (scheme) を決めて relabel する。
+ */
+(function (root) {
+  'use strict';
+  const CM = root.CubeModel || (typeof require !== 'undefined' ? require('./cubemodel.js') : null);
+  const FACES = CM.FACES;
+  const OPP = [3, 4, 5, 0, 1, 2];
+
+  // 各コーナー位置の色 (時計回り, 先頭は U/D 面側)
+  function cornerColors(N, state) {
+    const g = CM.geometry(N);
+    return g.pieces.corners.map(c => ({ slot: c, colors: c.facelets.map(i => state[i]) }));
+  }
+
+  // コーナーの色情報から「どの色がどの色の反対か」と「向き(右手系)」を決める。
+  // anchor: { d, b, l } ... DBL 位置のコーナーが持つ色を D, B, L に割り当てる
+  function deriveScheme(N, state) {
+    const corners = cornerColors(N, state);
+    const labels = new Set(state);
+    if (labels.size !== 6) return { error: '色は 6 種類ちょうど必要です（現在 ' + labels.size + ' 種類）。' };
+    // 隣接関係
+    const adj = {};
+    for (const l of labels) adj[l] = new Set();
+    for (const c of corners) {
+      const [a, b, d] = c.colors;
+      if (a === b || b === d || a === d) return { error: '同じ色が 2 つ以上あるコーナーがあります。読み取りを修正してください。' };
+      adj[a].add(b); adj[a].add(d); adj[b].add(a); adj[b].add(d); adj[d].add(a); adj[d].add(b);
+    }
+    const opp = {};
+    for (const l of labels) {
+      const others = [...labels].filter(x => x !== l && !adj[l].has(x));
+      if (others.length !== 1) return { error: '色の組み合わせが実際のキューブと合いません（反対の面の色が決められません）。コーナーの色を確認してください。' };
+      opp[l] = others[0];
+    }
+    // DBL 位置のコーナーを基準にする
+    const dbl = corners.find(c => c.slot.name === 'DBL');
+    const dColor = dbl.colors[0];
+    // 時計回り [D, B, L] の順 (DBL コーナーの facelets は [D面, 次, 次] の時計回り)
+    const faces = dbl.slot.faces; // 例 [3,5,4] = D,B,L の並び (時計回り)
+    const map = {};
+    for (let k = 0; k < 3; k++) {
+      map[dbl.colors[k]] = faces[k];
+      map[opp[dbl.colors[k]]] = OPP[faces[k]];
+    }
+    if (Object.keys(map).length !== 6) return { error: '配色の決定に失敗しました。' };
+    return { map, opp };
+  }
+
+  // 3×3 はセンターの色でスキームを決める
+  function schemeFromCenters(state) {
+    const map = {};
+    for (let f = 0; f < 6; f++) {
+      const c = state[f * 9 + 4];
+      if (map[c] !== undefined) return { error: 'センターの色が重複しています（' + FACES[map[c]] + ' 面と ' + FACES[f] + ' 面）。' };
+      map[c] = f;
+    }
+    return { map };
+  }
+
+  function relabel(state, map) {
+    const out = new Uint8Array(state.length);
+    for (let i = 0; i < state.length; i++) {
+      const f = map[state[i]];
+      if (f === undefined) throw new Error('relabel: unknown label ' + state[i]);
+      out[i] = f;
+    }
+    return out;
+  }
+
+  function countCheck(N, state) {
+    const cnt = new Array(6).fill(0);
+    for (const v of state) cnt[v]++;
+    const bad = [];
+    for (let i = 0; i < 6; i++) if (cnt[i] !== N * N) bad.push(i);
+    return { cnt, bad };
+  }
+
+  // コーナーの置換・向きを求める (state は面番号ラベル)
+  function cornerPermOri(N, state) {
+    const g = CM.geometry(N);
+    const corners = g.pieces.corners;
+    const byName = {};
+    corners.forEach((c, idx) => { byName[c.faces.slice().sort().join(',')] = idx; });
+    const cp = [], co = [];
+    for (const c of corners) {
+      const cols = c.facelets.map(i => state[i]);
+      const key = cols.slice().sort().join(',');
+      const pid = byName[key];
+      if (pid === undefined) return { error: FACES[c.faces[0]] + FACES[c.faces[1]] + FACES[c.faces[2]] + ' の位置のコーナーの色 (' + cols.map(x => FACES[x]).join('') + ') は実在しない組み合わせです。' };
+      const o = cols.findIndex(x => x === 0 || x === 3);
+      if (o < 0) return { error: 'コーナーに上面/下面の色がありません。' };
+      // 色の時計回り順が正しいか (鏡像になっていないか)
+      const piece = corners[pid];
+      const expect = piece.faces; // 時計回り [UD, a, b]
+      const rotated = [cols[o], cols[(o + 1) % 3], cols[(o + 2) % 3]];
+      if (rotated[1] !== expect[1]) return { error: 'コーナー ' + cols.map(x => FACES[x]).join('') + ' の色の並びが鏡像になっています（読み取り位置がずれている可能性）。' };
+      cp.push(pid); co.push(o);
+    }
+    return { cp, co };
+  }
+
+  function permParity(p) {
+    let par = 0;
+    const seen = new Array(p.length).fill(false);
+    for (let i = 0; i < p.length; i++) {
+      if (seen[i]) continue;
+      let len = 0, j = i;
+      while (!seen[j]) { seen[j] = true; j = p[j]; len++; }
+      par ^= (len - 1) & 1;
+    }
+    return par;
+  }
+
+  // 3×3 のエッジ置換・向き (Kociemba の定義: U/D 色が U/D/F/B 面側にあれば向き 0)
+  function edgePermOri3(state) {
+    const g = CM.geometry(3);
+    const edges = g.pieces.edges;
+    const byName = {};
+    edges.forEach((e, idx) => { byName[e.faces.join(',')] = idx; });
+    const ep = [], eo = [];
+    for (const e of edges) {
+      const cols = e.facelets.map(i => state[i]);
+      const key = cols.slice().sort((a, b) => a - b).join(',');
+      const pid = byName[key];
+      if (pid === undefined || cols[0] === cols[1]) return { error: FACES[e.faces[0]] + FACES[e.faces[1]] + ' の位置のエッジの色 (' + cols.map(x => FACES[x]).join('') + ') は実在しない組み合わせです。' };
+      // 向き: facelets[0] は faces[0] 面側。piece の faces[0] 色が位置の faces[0] 側にあれば 0
+      const piece = edges[pid];
+      let o;
+      if (cols[0] === piece.faces[0]) o = 0; else o = 1;
+      // Kociemba 流の向きは「U/D の色が U/D 面か, なければ F/B 色が F/B 面か」。
+      // 上の定義 (faces の小さい番号側) は、ペアごとに一貫していれば flip 総和の偶奇に関して同値。
+      ep.push(pid); eo.push(o);
+    }
+    return { ep, eo };
+  }
+
+  // ---- 検証 ----
+  function validate2(state) {
+    const c = countCheck(2, state);
+    if (c.bad.length) return { error: '各色がちょうど 4 枚ずつ必要です。' };
+    const sc = deriveScheme(2, state);
+    if (sc.error) return sc;
+    const st = relabel(state, sc.map);
+    const po = cornerPermOri(2, st);
+    if (po.error) return po;
+    if (new Set(po.cp).size !== 8) return { error: '同じコーナーが 2 つあります。' };
+    if (po.co.reduce((a, b) => a + b, 0) % 3 !== 0) return { error: 'コーナーのねじれが合いません（どれか 1 つのコーナーの色の向きが違います）。' };
+    return { state: st, map: sc.map };
+  }
+
+  function validate3(state) {
+    const c = countCheck(3, state);
+    if (c.bad.length) return { error: '各色がちょうど 9 枚ずつ必要です。' };
+    const sc = schemeFromCenters(state);
+    if (sc.error) return sc;
+    const st = relabel(state, sc.map);
+    const po = cornerPermOri(3, st);
+    if (po.error) return po;
+    if (new Set(po.cp).size !== 8) return { error: '同じコーナーが 2 つあります。' };
+    if (po.co.reduce((a, b) => a + b, 0) % 3 !== 0) return { error: 'コーナーのねじれが合いません（どれか 1 つのコーナーの色の向きが違います）。' };
+    const eo = edgePermOri3(st);
+    if (eo.error) return eo;
+    if (new Set(eo.ep).size !== 12) return { error: '同じエッジが 2 つあります。' };
+    if (eo.eo.reduce((a, b) => a + b, 0) % 2 !== 0) return { error: 'エッジの向きが合いません（どれか 1 つのエッジが裏返っています）。' };
+    if (permParity(po.cp) !== permParity(eo.ep)) return { error: 'ピースの入れ替わりの偶奇が合いません（2 つのピースだけが入れ替わった状態は作れません）。' };
+    return { state: st, map: sc.map };
+  }
+
+  // 4×4 のウィング(エッジピース)識別
+  function wingIdentity(g, e, cols) {
+    // cols = [faces[0] 側の色, faces[1] 側の色]
+    const a = cols[0], b = cols[1];
+    if (a === b) return -1;
+    const lo = Math.min(a, b), hi = Math.max(a, b);
+    const pairId = lo * 6 + hi;
+    // 色の小さい方を基準にしたキラリティ
+    const chir = (a < b) ? e.chir : -e.chir;
+    return pairId * 2 + (chir > 0 ? 1 : 0);
+  }
+
+  function validate4(state) {
+    const c = countCheck(4, state);
+    if (c.bad.length) return { error: '各色がちょうど 16 枚ずつ必要です。' };
+    const sc = deriveScheme(4, state);
+    if (sc.error) return sc;
+    const st = relabel(state, sc.map);
+    const po = cornerPermOri(4, st);
+    if (po.error) return po;
+    if (new Set(po.cp).size !== 8) return { error: '同じコーナーが 2 つあります。' };
+    if (po.co.reduce((a, b) => a + b, 0) % 3 !== 0) return { error: 'コーナーのねじれが合いません（どれか 1 つのコーナーの色の向きが違います）。' };
+    const g = CM.geometry(4);
+    const ids = new Set();
+    for (const e of g.pieces.edges) {
+      const cols = e.facelets.map(i => st[i]);
+      if (OPP[cols[0]] === cols[1] || cols[0] === cols[1]) return { error: FACES[e.faces[0]] + FACES[e.faces[1]] + ' の位置のエッジの色 (' + cols.map(x => FACES[x]).join('') + ') は実在しない組み合わせです。' };
+      const id = wingIdentity(g, e, cols);
+      if (ids.has(id)) return { error: '同じエッジピース (' + cols.map(x => FACES[x]).join('') + ') が 2 つあります。エッジの色の向きを確認してください。' };
+      ids.add(id);
+    }
+    if (ids.size !== 24) return { error: 'エッジピースの組み合わせが合いません。' };
+    const cc = new Array(6).fill(0);
+    for (const i of g.pieces.centers) cc[st[i]]++;
+    if (cc.some(v => v !== 4)) return { error: 'センターの各色は 4 枚ずつ必要です。' };
+    return { state: st, map: sc.map };
+  }
+
+  function validate(N, state) {
+    if (N === 2) return validate2(state);
+    if (N === 3) return validate3(state);
+    if (N === 4) return validate4(state);
+    return { error: '未対応のサイズです。' };
+  }
+
+  const Analysis = { deriveScheme, schemeFromCenters, relabel, countCheck, cornerPermOri, edgePermOri3, permParity, wingIdentity, validate, OPP };
+  if (typeof module !== 'undefined' && module.exports) module.exports = Analysis;
+  else root.Analysis = Analysis;
+})(typeof self !== 'undefined' ? self : globalThis);
+
+(function() {
+  // Centers
+  var B, BL, BR, Cube, D, DB, DBL, DF, DFR, DL, DLF, DR, DRB, F, FL, FR, L, R, U, UB, UBR, UF, UFL, UL, ULB, UR, URF, centerColor, centerFacelet, cornerColor, cornerFacelet, edgeColor, edgeFacelet;
+
+  [U, R, F, D, L, B] = [0, 1, 2, 3, 4, 5];
+
+  // Corners
+  [URF, UFL, ULB, UBR, DFR, DLF, DBL, DRB] = [0, 1, 2, 3, 4, 5, 6, 7];
+
+  // Edges
+  [UR, UF, UL, UB, DR, DF, DL, DB, FR, FL, BL, BR] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+
+  [centerFacelet, cornerFacelet, edgeFacelet] = (function() {
+    var _B, _D, _F, _L, _R, _U;
+    _U = function(x) {
+      return x - 1;
+    };
+    _R = function(x) {
+      return _U(9) + x;
+    };
+    _F = function(x) {
+      return _R(9) + x;
+    };
+    _D = function(x) {
+      return _F(9) + x;
+    };
+    _L = function(x) {
+      return _D(9) + x;
+    };
+    _B = function(x) {
+      return _L(9) + x;
+    };
+    return [
+      // Centers
+      [4,
+      13,
+      22,
+      31,
+      40,
+      49],
+      // Corners
+      [[_U(9),
+      _R(1),
+      _F(3)],
+      [_U(7),
+      _F(1),
+      _L(3)],
+      [_U(1),
+      _L(1),
+      _B(3)],
+      [_U(3),
+      _B(1),
+      _R(3)],
+      [_D(3),
+      _F(9),
+      _R(7)],
+      [_D(1),
+      _L(9),
+      _F(7)],
+      [_D(7),
+      _B(9),
+      _L(7)],
+      [_D(9),
+      _R(9),
+      _B(7)]],
+      // Edges
+      [[_U(6),
+      _R(2)],
+      [_U(8),
+      _F(2)],
+      [_U(4),
+      _L(2)],
+      [_U(2),
+      _B(2)],
+      [_D(6),
+      _R(8)],
+      [_D(2),
+      _F(8)],
+      [_D(4),
+      _L(8)],
+      [_D(8),
+      _B(8)],
+      [_F(6),
+      _R(4)],
+      [_F(4),
+      _L(6)],
+      [_B(6),
+      _L(4)],
+      [_B(4),
+      _R(6)]]
+    ];
+  })();
+
+  centerColor = ['U', 'R', 'F', 'D', 'L', 'B'];
+
+  cornerColor = [['U', 'R', 'F'], ['U', 'F', 'L'], ['U', 'L', 'B'], ['U', 'B', 'R'], ['D', 'F', 'R'], ['D', 'L', 'F'], ['D', 'B', 'L'], ['D', 'R', 'B']];
+
+  edgeColor = [['U', 'R'], ['U', 'F'], ['U', 'L'], ['U', 'B'], ['D', 'R'], ['D', 'F'], ['D', 'L'], ['D', 'B'], ['F', 'R'], ['F', 'L'], ['B', 'L'], ['B', 'R']];
+
+  Cube = (function() {
+    var faceNames, faceNums, parseAlg;
+
+    class Cube {
+      constructor(other) {
+        var x;
+        if (other != null) {
+          this.init(other);
+        } else {
+          this.identity();
+        }
+        // For moves to avoid allocating new objects each time
+        this.newCenter = (function() {
+          var k, results;
+          results = [];
+          for (x = k = 0; k <= 5; x = ++k) {
+            results.push(0);
+          }
+          return results;
+        })();
+        this.newCp = (function() {
+          var k, results;
+          results = [];
+          for (x = k = 0; k <= 7; x = ++k) {
+            results.push(0);
+          }
+          return results;
+        })();
+        this.newEp = (function() {
+          var k, results;
+          results = [];
+          for (x = k = 0; k <= 11; x = ++k) {
+            results.push(0);
+          }
+          return results;
+        })();
+        this.newCo = (function() {
+          var k, results;
+          results = [];
+          for (x = k = 0; k <= 7; x = ++k) {
+            results.push(0);
+          }
+          return results;
+        })();
+        this.newEo = (function() {
+          var k, results;
+          results = [];
+          for (x = k = 0; k <= 11; x = ++k) {
+            results.push(0);
+          }
+          return results;
+        })();
+      }
+
+      init(state) {
+        this.center = state.center.slice(0);
+        this.co = state.co.slice(0);
+        this.ep = state.ep.slice(0);
+        this.cp = state.cp.slice(0);
+        return this.eo = state.eo.slice(0);
+      }
+
+      identity() {
+        var x;
+        // Initialize to the identity cube
+        this.center = [0, 1, 2, 3, 4, 5];
+        this.cp = [0, 1, 2, 3, 4, 5, 6, 7];
+        this.co = (function() {
+          var k, results;
+          results = [];
+          for (x = k = 0; k <= 7; x = ++k) {
+            results.push(0);
+          }
+          return results;
+        })();
+        this.ep = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+        return this.eo = (function() {
+          var k, results;
+          results = [];
+          for (x = k = 0; k <= 11; x = ++k) {
+            results.push(0);
+          }
+          return results;
+        })();
+      }
+
+      toJSON() {
+        return {
+          center: this.center,
+          cp: this.cp,
+          co: this.co,
+          ep: this.ep,
+          eo: this.eo
+        };
+      }
+
+      asString() {
+        var corner, edge, i, k, l, m, n, o, ori, p, result;
+        result = [];
+        for (i = k = 0; k <= 5; i = ++k) {
+          result[9 * i + 4] = centerColor[this.center[i]];
+        }
+        for (i = l = 0; l <= 7; i = ++l) {
+          corner = this.cp[i];
+          ori = this.co[i];
+          for (n = m = 0; m <= 2; n = ++m) {
+            result[cornerFacelet[i][(n + ori) % 3]] = cornerColor[corner][n];
+          }
+        }
+        for (i = o = 0; o <= 11; i = ++o) {
+          edge = this.ep[i];
+          ori = this.eo[i];
+          for (n = p = 0; p <= 1; n = ++p) {
+            result[edgeFacelet[i][(n + ori) % 2]] = edgeColor[edge][n];
+          }
+        }
+        return result.join('');
+      }
+
+      static fromString(str) {
+        var col1, col2, cube, i, j, k, l, m, o, ori, p, q, r, ref;
+        cube = new Cube;
+        for (i = k = 0; k <= 5; i = ++k) {
+          for (j = l = 0; l <= 5; j = ++l) {
+            if (str[9 * i + 4] === centerColor[j]) {
+              cube.center[i] = j;
+            }
+          }
+        }
+        for (i = m = 0; m <= 7; i = ++m) {
+          for (ori = o = 0; o <= 2; ori = ++o) {
+            if ((ref = str[cornerFacelet[i][ori]]) === 'U' || ref === 'D') {
+              break;
+            }
+          }
+          col1 = str[cornerFacelet[i][(ori + 1) % 3]];
+          col2 = str[cornerFacelet[i][(ori + 2) % 3]];
+          for (j = p = 0; p <= 7; j = ++p) {
+            if (col1 === cornerColor[j][1] && col2 === cornerColor[j][2]) {
+              cube.cp[i] = j;
+              cube.co[i] = ori % 3;
+            }
+          }
+        }
+        for (i = q = 0; q <= 11; i = ++q) {
+          for (j = r = 0; r <= 11; j = ++r) {
+            if (str[edgeFacelet[i][0]] === edgeColor[j][0] && str[edgeFacelet[i][1]] === edgeColor[j][1]) {
+              cube.ep[i] = j;
+              cube.eo[i] = 0;
+              break;
+            }
+            if (str[edgeFacelet[i][0]] === edgeColor[j][1] && str[edgeFacelet[i][1]] === edgeColor[j][0]) {
+              cube.ep[i] = j;
+              cube.eo[i] = 1;
+              break;
+            }
+          }
+        }
+        return cube;
+      }
+
+      clone() {
+        return new Cube(this.toJSON());
+      }
+
+      // A class method returning a new random cube
+      static random() {
+        return new Cube().randomize();
+      }
+
+      isSolved() {
+        var c, cent, clone, e, k, l, m;
+        clone = this.clone();
+        clone.move(clone.upright());
+        for (cent = k = 0; k <= 5; cent = ++k) {
+          if (clone.center[cent] !== cent) {
+            return false;
+          }
+        }
+        for (c = l = 0; l <= 7; c = ++l) {
+          if (clone.cp[c] !== c) {
+            return false;
+          }
+          if (clone.co[c] !== 0) {
+            return false;
+          }
+        }
+        for (e = m = 0; m <= 11; e = ++m) {
+          if (clone.ep[e] !== e) {
+            return false;
+          }
+          if (clone.eo[e] !== 0) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      // Multiply this Cube with another Cube, restricted to centers.
+      centerMultiply(other) {
+        var from, k, to;
+        for (to = k = 0; k <= 5; to = ++k) {
+          from = other.center[to];
+          this.newCenter[to] = this.center[from];
+        }
+        [this.center, this.newCenter] = [this.newCenter, this.center];
+        return this;
+      }
+
+      // Multiply this Cube with another Cube, restricted to corners.
+      cornerMultiply(other) {
+        var from, k, to;
+        for (to = k = 0; k <= 7; to = ++k) {
+          from = other.cp[to];
+          this.newCp[to] = this.cp[from];
+          this.newCo[to] = (this.co[from] + other.co[to]) % 3;
+        }
+        [this.cp, this.newCp] = [this.newCp, this.cp];
+        [this.co, this.newCo] = [this.newCo, this.co];
+        return this;
+      }
+
+      // Multiply this Cube with another Cube, restricted to edges
+      edgeMultiply(other) {
+        var from, k, to;
+        for (to = k = 0; k <= 11; to = ++k) {
+          from = other.ep[to];
+          this.newEp[to] = this.ep[from];
+          this.newEo[to] = (this.eo[from] + other.eo[to]) % 2;
+        }
+        [this.ep, this.newEp] = [this.newEp, this.ep];
+        [this.eo, this.newEo] = [this.newEo, this.eo];
+        return this;
+      }
+
+      // Multiply this cube with another Cube
+      multiply(other) {
+        this.centerMultiply(other);
+        this.cornerMultiply(other);
+        this.edgeMultiply(other);
+        return this;
+      }
+
+      move(arg) {
+        var face, k, l, len, move, power, ref, ref1, x;
+        ref = parseAlg(arg);
+        for (k = 0, len = ref.length; k < len; k++) {
+          move = ref[k];
+          face = move / 3 | 0;
+          power = move % 3;
+          for (x = l = 0, ref1 = power; (0 <= ref1 ? l <= ref1 : l >= ref1); x = 0 <= ref1 ? ++l : --l) {
+            this.multiply(Cube.moves[face]);
+          }
+        }
+        return this;
+      }
+
+      upright() {
+        var clone, i, j, k, l, result;
+        clone = this.clone();
+        result = [];
+        for (i = k = 0; k <= 5; i = ++k) {
+          if (clone.center[i] === F) {
+            break;
+          }
+        }
+        switch (i) {
+          case D:
+            result.push("x");
+            break;
+          case U:
+            result.push("x'");
+            break;
+          case B:
+            result.push("x2");
+            break;
+          case R:
+            result.push("y");
+            break;
+          case L:
+            result.push("y'");
+        }
+        if (result.length) {
+          clone.move(result[0]);
+        }
+        for (j = l = 0; l <= 5; j = ++l) {
+          if (clone.center[j] === U) {
+            break;
+          }
+        }
+        switch (j) {
+          case L:
+            result.push("z");
+            break;
+          case R:
+            result.push("z'");
+            break;
+          case D:
+            result.push("z2");
+        }
+        return result.join(' ');
+      }
+
+      static inverse(arg) {
+        var face, k, len, move, power, result, str;
+        result = (function() {
+          var k, len, ref, results;
+          ref = parseAlg(arg);
+          results = [];
+          for (k = 0, len = ref.length; k < len; k++) {
+            move = ref[k];
+            face = move / 3 | 0;
+            power = move % 3;
+            results.push(face * 3 + -(power - 1) + 1);
+          }
+          return results;
+        })();
+        result.reverse();
+        if (typeof arg === 'string') {
+          str = '';
+          for (k = 0, len = result.length; k < len; k++) {
+            move = result[k];
+            face = move / 3 | 0;
+            power = move % 3;
+            str += faceNames[face];
+            if (power === 1) {
+              str += '2';
+            } else if (power === 2) {
+              str += "'";
+            }
+            str += ' ';
+          }
+          return str.substring(0, str.length - 1);
+        } else if (arg.length != null) {
+          return result;
+        } else {
+          return result[0];
+        }
+      }
+
+    };
+
+    Cube.prototype.randomize = (function() {
+      var arePermutationsValid, generateValidRandomOrientation, generateValidRandomPermutation, getNumSwaps, isOrientationValid, randint, randomizeOrientation, result, shuffle;
+      randint = function(min, max) {
+        return min + Math.floor(Math.random() * (max - min + 1));
+      };
+      // Fisher-Yates shuffle adapted from https://stackoverflow.com/questions/2450954/how-to-randomize-shuffle-a-javascript-array
+      shuffle = function(array) {
+        var currentIndex, randomIndex, temporaryValue;
+        currentIndex = array.length;
+        // While there remain elements to shuffle...
+        while (currentIndex !== 0) {
+          // Pick a remaining element...
+          randomIndex = randint(0, currentIndex - 1);
+          currentIndex -= 1;
+          // And swap it with the current element.
+          temporaryValue = array[currentIndex];
+          [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+        }
+      };
+      getNumSwaps = function(arr) {
+        var cur, cycleLength, i, k, numSwaps, ref, seen, x;
+        numSwaps = 0;
+        seen = (function() {
+          var k, ref, results;
+          results = [];
+          for (x = k = 0, ref = arr.length - 1; (0 <= ref ? k <= ref : k >= ref); x = 0 <= ref ? ++k : --k) {
+            results.push(false);
+          }
+          return results;
+        })();
+        while (true) {
+          // We compute the cycle decomposition
+          cur = -1;
+          for (i = k = 0, ref = arr.length - 1; (0 <= ref ? k <= ref : k >= ref); i = 0 <= ref ? ++k : --k) {
+            if (!seen[i]) {
+              cur = i;
+              break;
+            }
+          }
+          if (cur === -1) {
+            break;
+          }
+          cycleLength = 0;
+          while (!seen[cur]) {
+            seen[cur] = true;
+            cycleLength++;
+            cur = arr[cur];
+          }
+          // A cycle is equivalent to cycleLength + 1 swaps
+          numSwaps += cycleLength + 1;
+        }
+        return numSwaps;
+      };
+      arePermutationsValid = function(cp, ep) {
+        var numSwaps;
+        numSwaps = getNumSwaps(ep) + getNumSwaps(cp);
+        return numSwaps % 2 === 0;
+      };
+      generateValidRandomPermutation = function(cp, ep) {
+        // Each shuffle only takes around 12 operations and there's a 50%
+        // chance of a valid permutation so it'll finish in very good time
+        shuffle(ep);
+        shuffle(cp);
+        while (!arePermutationsValid(cp, ep)) {
+          shuffle(ep);
+          shuffle(cp);
+        }
+      };
+      randomizeOrientation = function(arr, numOrientations) {
+        var i, k, ori, ref;
+        ori = 0;
+        for (i = k = 0, ref = arr.length - 1; (0 <= ref ? k <= ref : k >= ref); i = 0 <= ref ? ++k : --k) {
+          ori += (arr[i] = randint(0, numOrientations - 1));
+        }
+      };
+      isOrientationValid = function(arr, numOrientations) {
+        return arr.reduce(function(a, b) {
+          return a + b;
+        }) % numOrientations === 0;
+      };
+      generateValidRandomOrientation = function(co, eo) {
+        // There is a 1/2 and 1/3 probably respectively of each of these
+        // succeeding so the probability of them running 10 times before
+        // success is already only 1% and only gets exponentially lower
+        // and each generation is only in the 10s of operations which is nothing
+        randomizeOrientation(co, 3);
+        while (!isOrientationValid(co, 3)) {
+          randomizeOrientation(co, 3);
+        }
+        randomizeOrientation(eo, 2);
+        while (!isOrientationValid(eo, 2)) {
+          randomizeOrientation(eo, 2);
+        }
+      };
+      result = function() {
+        generateValidRandomPermutation(this.cp, this.ep);
+        generateValidRandomOrientation(this.co, this.eo);
+        return this;
+      };
+      return result;
+    })();
+
+    Cube.moves = [
+      {
+        // U
+        center: [0, 1, 2, 3, 4, 5],
+        cp: [UBR,
+      URF,
+      UFL,
+      ULB,
+      DFR,
+      DLF,
+      DBL,
+      DRB],
+        co: [0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0],
+        ep: [UB,
+      UR,
+      UF,
+      UL,
+      DR,
+      DF,
+      DL,
+      DB,
+      FR,
+      FL,
+      BL,
+      BR],
+        eo: [0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0]
+      },
+      {
+        // R
+        center: [0, 1, 2, 3, 4, 5],
+        cp: [DFR,
+      UFL,
+      ULB,
+      URF,
+      DRB,
+      DLF,
+      DBL,
+      UBR],
+        co: [2,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      2],
+        ep: [FR,
+      UF,
+      UL,
+      UB,
+      BR,
+      DF,
+      DL,
+      DB,
+      DR,
+      FL,
+      BL,
+      UR],
+        eo: [0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0]
+      },
+      {
+        // F
+        center: [0, 1, 2, 3, 4, 5],
+        cp: [UFL,
+      DLF,
+      ULB,
+      UBR,
+      URF,
+      DFR,
+      DBL,
+      DRB],
+        co: [1,
+      2,
+      0,
+      0,
+      2,
+      1,
+      0,
+      0],
+        ep: [UR,
+      FL,
+      UL,
+      UB,
+      DR,
+      FR,
+      DL,
+      DB,
+      UF,
+      DF,
+      BL,
+      BR],
+        eo: [0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0]
+      },
+      {
+        // D
+        center: [0, 1, 2, 3, 4, 5],
+        cp: [URF,
+      UFL,
+      ULB,
+      UBR,
+      DLF,
+      DBL,
+      DRB,
+      DFR],
+        co: [0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0],
+        ep: [UR,
+      UF,
+      UL,
+      UB,
+      DF,
+      DL,
+      DB,
+      DR,
+      FR,
+      FL,
+      BL,
+      BR],
+        eo: [0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0]
+      },
+      {
+        // L
+        center: [0, 1, 2, 3, 4, 5],
+        cp: [URF,
+      ULB,
+      DBL,
+      UBR,
+      DFR,
+      UFL,
+      DLF,
+      DRB],
+        co: [0,
+      1,
+      2,
+      0,
+      0,
+      2,
+      1,
+      0],
+        ep: [UR,
+      UF,
+      BL,
+      UB,
+      DR,
+      DF,
+      FL,
+      DB,
+      FR,
+      UL,
+      DL,
+      BR],
+        eo: [0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0]
+      },
+      {
+        // B
+        center: [0, 1, 2, 3, 4, 5],
+        cp: [URF,
+      UFL,
+      UBR,
+      DRB,
+      DFR,
+      DLF,
+      ULB,
+      DBL],
+        co: [0,
+      0,
+      1,
+      2,
+      0,
+      0,
+      2,
+      1],
+        ep: [UR,
+      UF,
+      UL,
+      BR,
+      DR,
+      DF,
+      DL,
+      BL,
+      FR,
+      FL,
+      UB,
+      DB],
+        eo: [0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      1,
+      1]
+      },
+      {
+        // E
+        center: [U,
+      F,
+      L,
+      D,
+      B,
+      R],
+        cp: [URF,
+      UFL,
+      ULB,
+      UBR,
+      DFR,
+      DLF,
+      DBL,
+      DRB],
+        co: [0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0],
+        ep: [UR,
+      UF,
+      UL,
+      UB,
+      DR,
+      DF,
+      DL,
+      DB,
+      FL,
+      BL,
+      BR,
+      FR],
+        eo: [0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1]
+      },
+      {
+        // M
+        center: [B,
+      R,
+      U,
+      F,
+      L,
+      D],
+        cp: [URF,
+      UFL,
+      ULB,
+      UBR,
+      DFR,
+      DLF,
+      DBL,
+      DRB],
+        co: [0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0],
+        ep: [UR,
+      UB,
+      UL,
+      DB,
+      DR,
+      UF,
+      DL,
+      DF,
+      FR,
+      FL,
+      BL,
+      BR],
+        eo: [0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0]
+      },
+      {
+        // S
+        center: [L,
+      U,
+      F,
+      R,
+      D,
+      B],
+        cp: [URF,
+      UFL,
+      ULB,
+      UBR,
+      DFR,
+      DLF,
+      DBL,
+      DRB],
+        co: [0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0],
+        ep: [UL,
+      UF,
+      DL,
+      UB,
+      UR,
+      DF,
+      DR,
+      DB,
+      FR,
+      FL,
+      BL,
+      BR],
+        eo: [1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0]
+      }
+    ];
+
+    faceNums = {
+      U: 0,
+      R: 1,
+      F: 2,
+      D: 3,
+      L: 4,
+      B: 5,
+      E: 6,
+      M: 7,
+      S: 8,
+      x: 9,
+      y: 10,
+      z: 11,
+      u: 12,
+      r: 13,
+      f: 14,
+      d: 15,
+      l: 16,
+      b: 17
+    };
+
+    faceNames = {
+      0: 'U',
+      1: 'R',
+      2: 'F',
+      3: 'D',
+      4: 'L',
+      5: 'B',
+      6: 'E',
+      7: 'M',
+      8: 'S',
+      9: 'x',
+      10: 'y',
+      11: 'z',
+      12: 'u',
+      13: 'r',
+      14: 'f',
+      15: 'd',
+      16: 'l',
+      17: 'b'
+    };
+
+    parseAlg = function(arg) {
+      var k, len, move, part, power, ref, results;
+      if (typeof arg === 'string') {
+        ref = arg.split(/\s+/);
+        // String
+        results = [];
+        for (k = 0, len = ref.length; k < len; k++) {
+          part = ref[k];
+          if (part.length === 0) {
+            // First and last can be empty
+            continue;
+          }
+          if (part.length > 2) {
+            throw new Error(`Invalid move: ${part}`);
+          }
+          move = faceNums[part[0]];
+          if (move === void 0) {
+            throw new Error(`Invalid move: ${part}`);
+          }
+          if (part.length === 1) {
+            power = 0;
+          } else {
+            if (part[1] === '2') {
+              power = 1;
+            } else if (part[1] === "'") {
+              power = 2;
+            } else {
+              throw new Error(`Invalid move: ${part}`);
+            }
+          }
+          results.push(move * 3 + power);
+        }
+        return results;
+      } else if (arg.length != null) {
+        // Already an array
+        return arg;
+      } else {
+        // A single move
+        return [arg];
+      }
+    };
+
+    // x
+    Cube.moves.push(new Cube().move("R M' L'").toJSON());
+
+    // y
+    Cube.moves.push(new Cube().move("U E' D'").toJSON());
+
+    // z
+    Cube.moves.push(new Cube().move("F S B'").toJSON());
+
+    // u
+    Cube.moves.push(new Cube().move("U E'").toJSON());
+
+    // r
+    Cube.moves.push(new Cube().move("R M'").toJSON());
+
+    // f
+    Cube.moves.push(new Cube().move("F S").toJSON());
+
+    // d
+    Cube.moves.push(new Cube().move("D E").toJSON());
+
+    // l
+    Cube.moves.push(new Cube().move("L M").toJSON());
+
+    // b
+    Cube.moves.push(new Cube().move("B S'").toJSON());
+
+    return Cube;
+
+  }).call(this);
+
+  //# Globals
+  if (typeof module !== "undefined" && module !== null) {
+    module.exports = Cube;
+  } else {
+    this.Cube = Cube;
+  }
+
+}).call(this);
+
+(function() {
+  var B, BL, BR, Cnk, Cube, D, DB, DBL, DF, DFR, DL, DLF, DR, DRB, F, FL, FR, Include, L, N_FLIP, N_FRtoBR, N_PARITY, N_SLICE1, N_SLICE2, N_TWIST, N_UBtoDF, N_URFtoDLF, N_URtoDF, N_URtoUL, R, U, UB, UBR, UF, UFL, UL, ULB, UR, URF, allMoves1, allMoves2, computeMoveTable, computePruningTable, faceNames, faceNums, factorial, key, max, mergeURtoDF, moveTableParams, nextMoves1, nextMoves2, permutationIndex, pruning, pruningTableParams, rotateLeft, rotateRight, value,
+    indexOf = [].indexOf;
+
+  Cube = this.Cube || require('./cube');
+
+  // Centers
+  [U, R, F, D, L, B] = [0, 1, 2, 3, 4, 5];
+
+  // Corners
+  [URF, UFL, ULB, UBR, DFR, DLF, DBL, DRB] = [0, 1, 2, 3, 4, 5, 6, 7];
+
+  // Edges
+  [UR, UF, UL, UB, DR, DF, DL, DB, FR, FL, BL, BR] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+
+  //# Helpers
+
+  // n choose k, i.e. the binomial coeffiecient
+  Cnk = function(n, k) {
+    var i, j, s;
+    if (n < k) {
+      return 0;
+    }
+    if (k > n / 2) {
+      k = n - k;
+    }
+    s = 1;
+    i = n;
+    j = 1;
+    while (i !== n - k) {
+      s *= i;
+      s /= j;
+      i--;
+      j++;
+    }
+    return s;
+  };
+
+  // n!
+  factorial = function(n) {
+    var f, i, m, ref;
+    f = 1;
+    for (i = m = 2, ref = n; (2 <= ref ? m <= ref : m >= ref); i = 2 <= ref ? ++m : --m) {
+      f *= i;
+    }
+    return f;
+  };
+
+  // Maximum of two values
+  max = function(a, b) {
+    if (a > b) {
+      return a;
+    } else {
+      return b;
+    }
+  };
+
+  // Rotate elements between l and r left by one place
+  rotateLeft = function(array, l, r) {
+    var i, m, ref, ref1, tmp;
+    tmp = array[l];
+    for (i = m = ref = l, ref1 = r - 1; (ref <= ref1 ? m <= ref1 : m >= ref1); i = ref <= ref1 ? ++m : --m) {
+      array[i] = array[i + 1];
+    }
+    return array[r] = tmp;
+  };
+
+  // Rotate elements between l and r right by one place
+  rotateRight = function(array, l, r) {
+    var i, m, ref, ref1, tmp;
+    tmp = array[r];
+    for (i = m = ref = r, ref1 = l + 1; (ref <= ref1 ? m <= ref1 : m >= ref1); i = ref <= ref1 ? ++m : --m) {
+      array[i] = array[i - 1];
+    }
+    return array[l] = tmp;
+  };
+
+  // Generate a function that computes permutation indices.
+
+  // The permutation index actually encodes two indices: Combination,
+  // i.e. positions of the cubies start..end (A) and their respective
+  // permutation (B). The maximum value for B is
+
+  //   maxB = (end - start + 1)!
+
+  // and the index is A * maxB + B
+  permutationIndex = function(context, start, end, fromEnd = false) {
+    var i, maxAll, maxB, maxOur, our, permName;
+    maxOur = end - start;
+    maxB = factorial(maxOur + 1);
+    if (context === 'corners') {
+      maxAll = 7;
+      permName = 'cp';
+    } else {
+      maxAll = 11;
+      permName = 'ep';
+    }
+    our = (function() {
+      var m, ref, results;
+      results = [];
+      for (i = m = 0, ref = maxOur; (0 <= ref ? m <= ref : m >= ref); i = 0 <= ref ? ++m : --m) {
+        results.push(0);
+      }
+      return results;
+    })();
+    return function(index) {
+      var a, b, c, j, k, m, o, p, perm, q, ref, ref1, ref10, ref2, ref3, ref4, ref5, ref6, ref7, ref8, ref9, t, u, w, x, y, z;
+      if (index != null) {
+        for (i = m = 0, ref = maxOur; (0 <= ref ? m <= ref : m >= ref); i = 0 <= ref ? ++m : --m) {
+          // Reset our to [start..end]
+          our[i] = i + start;
+        }
+        b = index % maxB; // permutation
+        a = index / maxB | 0; // combination
+        
+        // Invalidate all edges
+        perm = this[permName];
+        for (i = o = 0, ref1 = maxAll; (0 <= ref1 ? o <= ref1 : o >= ref1); i = 0 <= ref1 ? ++o : --o) {
+          perm[i] = -1;
+        }
+// Generate permutation from index b
+        for (j = p = 1, ref2 = maxOur; (1 <= ref2 ? p <= ref2 : p >= ref2); j = 1 <= ref2 ? ++p : --p) {
+          k = b % (j + 1);
+          b = b / (j + 1) | 0;
+          // TODO: Implement rotateRightBy(our, 0, j, k)
+          while (k > 0) {
+            rotateRight(our, 0, j);
+            k--;
+          }
+        }
+        // Generate combination and set our edges
+        x = maxOur;
+        if (fromEnd) {
+          for (j = q = 0, ref3 = maxAll; (0 <= ref3 ? q <= ref3 : q >= ref3); j = 0 <= ref3 ? ++q : --q) {
+            c = Cnk(maxAll - j, x + 1);
+            if (a - c >= 0) {
+              perm[j] = our[maxOur - x];
+              a -= c;
+              x--;
+            }
+          }
+        } else {
+          for (j = t = ref4 = maxAll; (ref4 <= 0 ? t <= 0 : t >= 0); j = ref4 <= 0 ? ++t : --t) {
+            c = Cnk(j, x + 1);
+            if (a - c >= 0) {
+              perm[j] = our[x];
+              a -= c;
+              x--;
+            }
+          }
+        }
+        return this;
+      } else {
+        perm = this[permName];
+        for (i = u = 0, ref5 = maxOur; (0 <= ref5 ? u <= ref5 : u >= ref5); i = 0 <= ref5 ? ++u : --u) {
+          our[i] = -1;
+        }
+        a = b = x = 0;
+        // Compute the index a < ((maxAll + 1) choose (maxOur + 1)) and
+        // the permutation
+        if (fromEnd) {
+          for (j = w = ref6 = maxAll; (ref6 <= 0 ? w <= 0 : w >= 0); j = ref6 <= 0 ? ++w : --w) {
+            if ((start <= (ref7 = perm[j]) && ref7 <= end)) {
+              a += Cnk(maxAll - j, x + 1);
+              our[maxOur - x] = perm[j];
+              x++;
+            }
+          }
+        } else {
+          for (j = y = 0, ref8 = maxAll; (0 <= ref8 ? y <= ref8 : y >= ref8); j = 0 <= ref8 ? ++y : --y) {
+            if ((start <= (ref9 = perm[j]) && ref9 <= end)) {
+              a += Cnk(j, x + 1);
+              our[x] = perm[j];
+              x++;
+            }
+          }
+        }
+// Compute the index b < (maxOur + 1)! for the permutation
+        for (j = z = ref10 = maxOur; (ref10 <= 0 ? z <= 0 : z >= 0); j = ref10 <= 0 ? ++z : --z) {
+          k = 0;
+          while (our[j] !== start + j) {
+            rotateLeft(our, 0, j);
+            k++;
+          }
+          b = (j + 1) * b + k;
+        }
+        return a * maxB + b;
+      }
+    };
+  };
+
+  Include = {
+    // The twist of the 8 corners, 0 <= twist < 3^7. The orientation of
+    // the DRB corner is fully determined by the orientation of the other
+    // corners.
+    twist: function(twist) {
+      var i, m, o, ori, parity, v;
+      if (twist != null) {
+        parity = 0;
+        for (i = m = 6; m >= 0; i = --m) {
+          ori = twist % 3;
+          twist = (twist / 3) | 0;
+          this.co[i] = ori;
+          parity += ori;
+        }
+        this.co[7] = (3 - parity % 3) % 3;
+        return this;
+      } else {
+        v = 0;
+        for (i = o = 0; o <= 6; i = ++o) {
+          v = 3 * v + this.co[i];
+        }
+        return v;
+      }
+    },
+    // The flip of the 12 edges, 0 <= flip < 2^11. The orientation of the
+    // BR edge is fully determined by the orientation of the other edges.
+    flip: function(flip) {
+      var i, m, o, ori, parity, v;
+      if (flip != null) {
+        parity = 0;
+        for (i = m = 10; m >= 0; i = --m) {
+          ori = flip % 2;
+          flip = flip / 2 | 0;
+          this.eo[i] = ori;
+          parity += ori;
+        }
+        this.eo[11] = (2 - parity % 2) % 2;
+        return this;
+      } else {
+        v = 0;
+        for (i = o = 0; o <= 10; i = ++o) {
+          v = 2 * v + this.eo[i];
+        }
+        return v;
+      }
+    },
+    // Parity of the corner permutation
+    cornerParity: function() {
+      var i, j, m, o, ref, ref1, ref2, ref3, s;
+      s = 0;
+      for (i = m = ref = DRB, ref1 = URF + 1; (ref <= ref1 ? m <= ref1 : m >= ref1); i = ref <= ref1 ? ++m : --m) {
+        for (j = o = ref2 = i - 1, ref3 = URF; (ref2 <= ref3 ? o <= ref3 : o >= ref3); j = ref2 <= ref3 ? ++o : --o) {
+          if (this.cp[j] > this.cp[i]) {
+            s++;
+          }
+        }
+      }
+      return s % 2;
+    },
+    // Parity of the edges permutation. Parity of corners and edges are
+    // the same if the cube is solvable.
+    edgeParity: function() {
+      var i, j, m, o, ref, ref1, ref2, ref3, s;
+      s = 0;
+      for (i = m = ref = BR, ref1 = UR + 1; (ref <= ref1 ? m <= ref1 : m >= ref1); i = ref <= ref1 ? ++m : --m) {
+        for (j = o = ref2 = i - 1, ref3 = UR; (ref2 <= ref3 ? o <= ref3 : o >= ref3); j = ref2 <= ref3 ? ++o : --o) {
+          if (this.ep[j] > this.ep[i]) {
+            s++;
+          }
+        }
+      }
+      return s % 2;
+    },
+    // Permutation of the six corners URF, UFL, ULB, UBR, DFR, DLF
+    URFtoDLF: permutationIndex('corners', URF, DLF),
+    // Permutation of the three edges UR, UF, UL
+    URtoUL: permutationIndex('edges', UR, UL),
+    // Permutation of the three edges UB, DR, DF
+    UBtoDF: permutationIndex('edges', UB, DF),
+    // Permutation of the six edges UR, UF, UL, UB, DR, DF
+    URtoDF: permutationIndex('edges', UR, DF),
+    // Permutation of the equator slice edges FR, FL, BL and BR
+    FRtoBR: permutationIndex('edges', FR, BR, true)
+  };
+
+  for (key in Include) {
+    value = Include[key];
+    Cube.prototype[key] = value;
+  }
+
+  computeMoveTable = function(context, coord, size) {
+    var apply, cube, i, inner, j, k, m, move, o, p, ref, results;
+    // Loop through all valid values for the coordinate, setting cube's
+    // state in each iteration. Then apply each of the 18 moves to the
+    // cube, and compute the resulting coordinate.
+    apply = context === 'corners' ? 'cornerMultiply' : 'edgeMultiply';
+    cube = new Cube;
+    results = [];
+    for (i = m = 0, ref = size - 1; (0 <= ref ? m <= ref : m >= ref); i = 0 <= ref ? ++m : --m) {
+      cube[coord](i);
+      inner = [];
+      for (j = o = 0; o <= 5; j = ++o) {
+        move = Cube.moves[j];
+        for (k = p = 0; p <= 2; k = ++p) {
+          cube[apply](move);
+          inner.push(cube[coord]());
+        }
+        // 4th face turn restores the cube
+        cube[apply](move);
+      }
+      results.push(inner);
+    }
+    return results;
+  };
+
+  // Because we only have the phase 2 URtoDF coordinates, we need to
+  // merge the URtoUL and UBtoDF coordinates to URtoDF in the beginning
+  // of phase 2.
+  mergeURtoDF = (function() {
+    var a, b;
+    a = new Cube;
+    b = new Cube;
+    return function(URtoUL, UBtoDF) {
+      var i, m;
+      // Collisions can be found because unset are set to -1
+      a.URtoUL(URtoUL);
+      b.UBtoDF(UBtoDF);
+      for (i = m = 0; m <= 7; i = ++m) {
+        if (a.ep[i] !== -1) {
+          if (b.ep[i] !== -1) {
+            return -1; // collision
+          } else {
+            b.ep[i] = a.ep[i];
+          }
+        }
+      }
+      return b.URtoDF();
+    };
+  })();
+
+  N_TWIST = 2187; // 3^7 corner orientations
+
+  N_FLIP = 2048; // 2^11 possible edge flips
+
+  N_PARITY = 2; // 2 possible parities
+
+  N_FRtoBR = 11880; // 12!/(12-4)! permutations of FR..BR edges
+
+  N_SLICE1 = 495; // (12 choose 4) possible positions of FR..BR edges
+
+  N_SLICE2 = 24; // 4! permutations of FR..BR edges in phase 2
+
+  N_URFtoDLF = 20160; // 8!/(8-6)! permutations of URF..DLF corners
+
+  
+  // The URtoDF move table is only computed for phase 2 because the full
+  // table would have >650000 entries
+  N_URtoDF = 20160; // 8!/(8-6)! permutation of UR..DF edges in phase 2
+
+  N_URtoUL = 1320; // 12!/(12-3)! permutations of UR..UL edges
+
+  N_UBtoDF = 1320; // 12!/(12-3)! permutations of UB..DF edges
+
+  
+  // The move table for parity is so small that it's included here
+  Cube.moveTables = {
+    parity: [[1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1], [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]],
+    twist: null,
+    flip: null,
+    FRtoBR: null,
+    URFtoDLF: null,
+    URtoDF: null,
+    URtoUL: null,
+    UBtoDF: null,
+    mergeURtoDF: null
+  };
+
+  // Other move tables are computed on the fly
+  moveTableParams = {
+    // name: [scope, size]
+    twist: ['corners', N_TWIST],
+    flip: ['edges', N_FLIP],
+    FRtoBR: ['edges', N_FRtoBR],
+    URFtoDLF: ['corners', N_URFtoDLF],
+    URtoDF: ['edges', N_URtoDF],
+    URtoUL: ['edges', N_URtoUL],
+    UBtoDF: ['edges', N_UBtoDF],
+    mergeURtoDF: []
+  };
+
+  Cube.computeMoveTables = function(...tables) {
+    var len, m, name, scope, size, tableName;
+    if (tables.length === 0) {
+      tables = (function() {
+        var results;
+        results = [];
+        for (name in moveTableParams) {
+          results.push(name);
+        }
+        return results;
+      })();
+    }
+    for (m = 0, len = tables.length; m < len; m++) {
+      tableName = tables[m];
+      if (this.moveTables[tableName] !== null) {
+        // Already computed
+        continue;
+      }
+      if (tableName === 'mergeURtoDF') {
+        this.moveTables.mergeURtoDF = (function() {
+          var UBtoDF, URtoUL, o, results;
+          results = [];
+          for (URtoUL = o = 0; o <= 335; URtoUL = ++o) {
+            results.push((function() {
+              var p, results1;
+              results1 = [];
+              for (UBtoDF = p = 0; p <= 335; UBtoDF = ++p) {
+                results1.push(mergeURtoDF(URtoUL, UBtoDF));
+              }
+              return results1;
+            })());
+          }
+          return results;
+        })();
+      } else {
+        [scope, size] = moveTableParams[tableName];
+        this.moveTables[tableName] = computeMoveTable(scope, tableName, size);
+      }
+    }
+    return this;
+  };
+
+  // Phase 1: All moves are valid
+  allMoves1 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+
+  // The list of next valid phase 1 moves when the given face was turned
+  // in the last move
+  nextMoves1 = (function() {
+    var face, lastFace, m, next, o, p, power, results;
+    results = [];
+    for (lastFace = m = 0; m <= 5; lastFace = ++m) {
+      next = [];
+// Don't allow commuting moves, e.g. U U'. Also make sure that
+// opposite faces are always moved in the same order, i.e. allow
+// U D but no D U. This avoids sequences like U D U'.
+      for (face = o = 0; o <= 5; face = ++o) {
+        if (face !== lastFace && face !== lastFace - 3) {
+// single, double or inverse move
+          for (power = p = 0; p <= 2; power = ++p) {
+            next.push(face * 3 + power);
+          }
+        }
+      }
+      results.push(next);
+    }
+    return results;
+  })();
+
+  // Phase 2: Double moves of all faces plus quarter moves of U and D
+  allMoves2 = [0, 1, 2, 4, 7, 9, 10, 11, 13, 16];
+
+  nextMoves2 = (function() {
+    var face, lastFace, len, m, next, o, p, power, powers, results;
+    results = [];
+    for (lastFace = m = 0; m <= 5; lastFace = ++m) {
+      next = [];
+      for (face = o = 0; o <= 5; face = ++o) {
+        if (!(face !== lastFace && face !== lastFace - 3)) {
+          continue;
+        }
+        // Allow all moves of U and D and double moves of others
+        powers = face === 0 || face === 3 ? [0, 1, 2] : [1];
+        for (p = 0, len = powers.length; p < len; p++) {
+          power = powers[p];
+          next.push(face * 3 + power);
+        }
+      }
+      results.push(next);
+    }
+    return results;
+  })();
+
+  // 8 values are encoded in one number
+  pruning = function(table, index, value) {
+    var pos, shift, slot;
+    pos = index % 8;
+    slot = index >> 3;
+    shift = pos << 2;
+    if (value != null) {
+      // Set
+      table[slot] &= ~(0xF << shift);
+      table[slot] |= value << shift;
+      return value;
+    } else {
+      // Get
+      return (table[slot] & (0xF << shift)) >>> shift;
+    }
+  };
+
+  computePruningTable = function(phase, size, currentCoords, nextIndex) {
+    var current, depth, done, index, len, m, move, moves, next, o, ref, table, x;
+    // Initialize all values to 0xF
+    table = (function() {
+      var m, ref, results;
+      results = [];
+      for (x = m = 0, ref = Math.ceil(size / 8) - 1; (0 <= ref ? m <= ref : m >= ref); x = 0 <= ref ? ++m : --m) {
+        results.push(0xFFFFFFFF);
+      }
+      return results;
+    })();
+    if (phase === 1) {
+      moves = allMoves1;
+    } else {
+      moves = allMoves2;
+    }
+    depth = 0;
+    pruning(table, 0, depth);
+    done = 1;
+    // In each iteration, take each state found in the previous depth and
+    // compute the next state. Stop when all states have been assigned a
+    // depth.
+    while (done !== size) {
+      for (index = m = 0, ref = size - 1; (0 <= ref ? m <= ref : m >= ref); index = 0 <= ref ? ++m : --m) {
+        if (!(pruning(table, index) === depth)) {
+          continue;
+        }
+        current = currentCoords(index);
+        for (o = 0, len = moves.length; o < len; o++) {
+          move = moves[o];
+          next = nextIndex(current, move);
+          if (pruning(table, next) === 0xF) {
+            pruning(table, next, depth + 1);
+            done++;
+          }
+        }
+      }
+      depth++;
+    }
+    return table;
+  };
+
+  Cube.pruningTables = {
+    sliceTwist: null,
+    sliceFlip: null,
+    sliceURFtoDLFParity: null,
+    sliceURtoDFParity: null
+  };
+
+  pruningTableParams = {
+    // name: [phase, size, currentCoords, nextIndex]
+    sliceTwist: [
+      1,
+      N_SLICE1 * N_TWIST,
+      function(index) {
+        return [index % N_SLICE1,
+      index / N_SLICE1 | 0];
+      },
+      function(current,
+      move) {
+        var newSlice,
+      newTwist,
+      slice,
+      twist;
+        [slice,
+      twist] = current;
+        newSlice = Cube.moveTables.FRtoBR[slice * 24][move] / 24 | 0;
+        newTwist = Cube.moveTables.twist[twist][move];
+        return newTwist * N_SLICE1 + newSlice;
+      }
+    ],
+    sliceFlip: [
+      1,
+      N_SLICE1 * N_FLIP,
+      function(index) {
+        return [index % N_SLICE1,
+      index / N_SLICE1 | 0];
+      },
+      function(current,
+      move) {
+        var flip,
+      newFlip,
+      newSlice,
+      slice;
+        [slice,
+      flip] = current;
+        newSlice = Cube.moveTables.FRtoBR[slice * 24][move] / 24 | 0;
+        newFlip = Cube.moveTables.flip[flip][move];
+        return newFlip * N_SLICE1 + newSlice;
+      }
+    ],
+    sliceURFtoDLFParity: [
+      2,
+      N_SLICE2 * N_URFtoDLF * N_PARITY,
+      function(index) {
+        return [index % 2,
+      (index / 2 | 0) % N_SLICE2,
+      (index / 2 | 0) / N_SLICE2 | 0];
+      },
+      function(current,
+      move) {
+        var URFtoDLF,
+      newParity,
+      newSlice,
+      newURFtoDLF,
+      parity,
+      slice;
+        [parity,
+      slice,
+      URFtoDLF] = current;
+        newParity = Cube.moveTables.parity[parity][move];
+        newSlice = Cube.moveTables.FRtoBR[slice][move];
+        newURFtoDLF = Cube.moveTables.URFtoDLF[URFtoDLF][move];
+        return (newURFtoDLF * N_SLICE2 + newSlice) * 2 + newParity;
+      }
+    ],
+    sliceURtoDFParity: [
+      2,
+      N_SLICE2 * N_URtoDF * N_PARITY,
+      function(index) {
+        return [index % 2,
+      (index / 2 | 0) % N_SLICE2,
+      (index / 2 | 0) / N_SLICE2 | 0];
+      },
+      function(current,
+      move) {
+        var URtoDF,
+      newParity,
+      newSlice,
+      newURtoDF,
+      parity,
+      slice;
+        [parity,
+      slice,
+      URtoDF] = current;
+        newParity = Cube.moveTables.parity[parity][move];
+        newSlice = Cube.moveTables.FRtoBR[slice][move];
+        newURtoDF = Cube.moveTables.URtoDF[URtoDF][move];
+        return (newURtoDF * N_SLICE2 + newSlice) * 2 + newParity;
+      }
+    ]
+  };
+
+  Cube.computePruningTables = function(...tables) {
+    var len, m, name, params, tableName;
+    if (tables.length === 0) {
+      tables = (function() {
+        var results;
+        results = [];
+        for (name in pruningTableParams) {
+          results.push(name);
+        }
+        return results;
+      })();
+    }
+    for (m = 0, len = tables.length; m < len; m++) {
+      tableName = tables[m];
+      if (this.pruningTables[tableName] !== null) {
+        // Already computed
+        continue;
+      }
+      params = pruningTableParams[tableName];
+      this.pruningTables[tableName] = computePruningTable(...params);
+    }
+    return this;
+  };
+
+  Cube.initSolver = function() {
+    Cube.computeMoveTables();
+    return Cube.computePruningTables();
+  };
+
+  Cube.prototype.solveUpright = function(maxDepth = 22) {
+    var State, freeStates, moveNames, phase1, phase1search, phase2, phase2search, solution, state, x;
+    // Names for all moves, i.e. U, U2, U', F, F2, ...
+    moveNames = (function() {
+      var face, faceName, m, o, power, powerName, result;
+      faceName = ['U', 'R', 'F', 'D', 'L', 'B'];
+      powerName = ['', '2', "'"];
+      result = [];
+      for (face = m = 0; m <= 5; face = ++m) {
+        for (power = o = 0; o <= 2; power = ++o) {
+          result.push(faceName[face] + powerName[power]);
+        }
+      }
+      return result;
+    })();
+    State = class State {
+      constructor(cube) {
+        this.parent = null;
+        this.lastMove = null;
+        this.depth = 0;
+        if (cube) {
+          this.init(cube);
+        }
+      }
+
+      init(cube) {
+        // Phase 1 coordinates
+        this.flip = cube.flip();
+        this.twist = cube.twist();
+        this.slice = cube.FRtoBR() / N_SLICE2 | 0;
+        // Phase 2 coordinates
+        this.parity = cube.cornerParity();
+        this.URFtoDLF = cube.URFtoDLF();
+        this.FRtoBR = cube.FRtoBR();
+        // These are later merged to URtoDF when phase 2 begins
+        this.URtoUL = cube.URtoUL();
+        this.UBtoDF = cube.UBtoDF();
+        return this;
+      }
+
+      solution() {
+        if (this.parent) {
+          return this.parent.solution() + moveNames[this.lastMove] + ' ';
+        } else {
+          return '';
+        }
+      }
+
+      //# Helpers
+      move(table, index, move) {
+        return Cube.moveTables[table][index][move];
+      }
+
+      pruning(table, index) {
+        return pruning(Cube.pruningTables[table], index);
+      }
+
+      //# Phase 1
+
+      // Return the next valid phase 1 moves for this state
+      moves1() {
+        if (this.lastMove !== null) {
+          return nextMoves1[this.lastMove / 3 | 0];
+        } else {
+          return allMoves1;
+        }
+      }
+
+      // Compute the minimum number of moves to the end of phase 1
+      minDist1() {
+        var d1, d2;
+        // The maximum number of moves to the end of phase 1 wrt. the
+        // combination flip and slice coordinates only
+        d1 = this.pruning('sliceFlip', N_SLICE1 * this.flip + this.slice);
+        // The combination of twist and slice coordinates
+        d2 = this.pruning('sliceTwist', N_SLICE1 * this.twist + this.slice);
+        // The true minimal distance is the maximum of these two
+        return max(d1, d2);
+      }
+
+      // Compute the next phase 1 state for the given move
+      next1(move) {
+        var next;
+        next = freeStates.pop();
+        next.parent = this;
+        next.lastMove = move;
+        next.depth = this.depth + 1;
+        next.flip = this.move('flip', this.flip, move);
+        next.twist = this.move('twist', this.twist, move);
+        next.slice = this.move('FRtoBR', this.slice * 24, move) / 24 | 0;
+        return next;
+      }
+
+      //# Phase 2
+
+      // Return the next valid phase 2 moves for this state
+      moves2() {
+        if (this.lastMove !== null) {
+          return nextMoves2[this.lastMove / 3 | 0];
+        } else {
+          return allMoves2;
+        }
+      }
+
+      // Compute the minimum number of moves to the solved cube
+      minDist2() {
+        var d1, d2, index1, index2;
+        index1 = (N_SLICE2 * this.URtoDF + this.FRtoBR) * N_PARITY + this.parity;
+        d1 = this.pruning('sliceURtoDFParity', index1);
+        index2 = (N_SLICE2 * this.URFtoDLF + this.FRtoBR) * N_PARITY + this.parity;
+        d2 = this.pruning('sliceURFtoDLFParity', index2);
+        return max(d1, d2);
+      }
+
+      // Initialize phase 2 coordinates
+      init2(top = true) {
+        if (this.parent === null) {
+          return;
+        }
+        // For other states, the phase 2 state is computed based on
+        // parent's state.
+        // Already assigned for the initial state
+        this.parent.init2(false);
+        this.URFtoDLF = this.move('URFtoDLF', this.parent.URFtoDLF, this.lastMove);
+        this.FRtoBR = this.move('FRtoBR', this.parent.FRtoBR, this.lastMove);
+        this.parity = this.move('parity', this.parent.parity, this.lastMove);
+        this.URtoUL = this.move('URtoUL', this.parent.URtoUL, this.lastMove);
+        this.UBtoDF = this.move('UBtoDF', this.parent.UBtoDF, this.lastMove);
+        if (top) {
+          // This is the initial phase 2 state. Get the URtoDF coordinate
+          // by merging URtoUL and UBtoDF
+          return this.URtoDF = this.move('mergeURtoDF', this.URtoUL, this.UBtoDF);
+        }
+      }
+
+      // Compute the next phase 2 state for the given move
+      next2(move) {
+        var next;
+        next = freeStates.pop();
+        next.parent = this;
+        next.lastMove = move;
+        next.depth = this.depth + 1;
+        next.URFtoDLF = this.move('URFtoDLF', this.URFtoDLF, move);
+        next.FRtoBR = this.move('FRtoBR', this.FRtoBR, move);
+        next.parity = this.move('parity', this.parity, move);
+        next.URtoDF = this.move('URtoDF', this.URtoDF, move);
+        return next;
+      }
+
+    };
+    solution = null;
+    phase1search = function(state) {
+      var depth, m, ref, results;
+      depth = 0;
+      results = [];
+      for (depth = m = 1, ref = maxDepth; (1 <= ref ? m <= ref : m >= ref); depth = 1 <= ref ? ++m : --m) {
+        phase1(state, depth);
+        if (solution !== null) {
+          break;
+        }
+        results.push(depth++);
+      }
+      return results;
+    };
+    phase1 = function(state, depth) {
+      var len, m, move, next, ref, ref1, results;
+      if (depth === 0) {
+        if (state.minDist1() === 0) {
+          // Make sure we don't start phase 2 with a phase 2 move as the
+          // last move in phase 1, because phase 2 would then repeat the
+          // same move.
+          if (state.lastMove === null || (ref = state.lastMove, indexOf.call(allMoves2, ref) < 0)) {
+            return phase2search(state);
+          }
+        }
+      } else if (depth > 0) {
+        if (state.minDist1() <= depth) {
+          ref1 = state.moves1();
+          results = [];
+          for (m = 0, len = ref1.length; m < len; m++) {
+            move = ref1[m];
+            next = state.next1(move);
+            phase1(next, depth - 1);
+            freeStates.push(next);
+            if (solution !== null) {
+              break;
+            } else {
+              results.push(void 0);
+            }
+          }
+          return results;
+        }
+      }
+    };
+    phase2search = function(state) {
+      var depth, m, ref, results;
+      // Initialize phase 2 coordinates
+      state.init2();
+      results = [];
+      for (depth = m = 1, ref = maxDepth - state.depth; (1 <= ref ? m <= ref : m >= ref); depth = 1 <= ref ? ++m : --m) {
+        phase2(state, depth);
+        if (solution !== null) {
+          break;
+        }
+        results.push(depth++);
+      }
+      return results;
+    };
+    phase2 = function(state, depth) {
+      var len, m, move, next, ref, results;
+      if (depth === 0) {
+        if (state.minDist2() === 0) {
+          return solution = state.solution();
+        }
+      } else if (depth > 0) {
+        if (state.minDist2() <= depth) {
+          ref = state.moves2();
+          results = [];
+          for (m = 0, len = ref.length; m < len; m++) {
+            move = ref[m];
+            next = state.next2(move);
+            phase2(next, depth - 1);
+            freeStates.push(next);
+            if (solution !== null) {
+              break;
+            } else {
+              results.push(void 0);
+            }
+          }
+          return results;
+        }
+      }
+    };
+    freeStates = (function() {
+      var m, ref, results;
+      results = [];
+      for (x = m = 0, ref = maxDepth + 1; (0 <= ref ? m <= ref : m >= ref); x = 0 <= ref ? ++m : --m) {
+        results.push(new State);
+      }
+      return results;
+    })();
+    state = freeStates.pop().init(this);
+    phase1search(state);
+    freeStates.push(state);
+    // Trim the trailing space
+    if (solution.length > 0) {
+      solution = solution.substring(0, solution.length - 1);
+    }
+    return solution;
+  };
+
+  faceNums = {
+    U: 0,
+    R: 1,
+    F: 2,
+    D: 3,
+    L: 4,
+    B: 5
+  };
+
+  faceNames = {
+    0: 'U',
+    1: 'R',
+    2: 'F',
+    3: 'D',
+    4: 'L',
+    5: 'B'
+  };
+
+  Cube.prototype.solve = function(maxDepth = 22) {
+    var clone, len, m, move, ref, rotation, solution, upright, uprightSolution;
+    clone = this.clone();
+    upright = clone.upright();
+    clone.move(upright);
+    rotation = new Cube().move(upright).center;
+    uprightSolution = clone.solveUpright(maxDepth);
+    solution = [];
+    ref = uprightSolution.split(' ');
+    for (m = 0, len = ref.length; m < len; m++) {
+      move = ref[m];
+      solution.push(faceNames[rotation[faceNums[move[0]]]]);
+      if (move.length > 1) {
+        solution[solution.length - 1] += move[1];
+      }
+    }
+    return solution.join(' ');
+  };
+
+  Cube.scramble = function() {
+    return Cube.inverse(Cube.random().solve());
+  };
+
+}).call(this);
+
+/*
+ * search4.js - 4×4×4 センター段階用の探索エンジン
+ *   24 個のセンターの位置をビットマスクで表し、組合せ番号で索引する枝刈り表 + IDA*。
+ *   手の集合: 外側 1 層 (R) と 2 層 (Rw) × 6 面 × {90,180,270} = 36 手
+ */
+(function (root) {
+  'use strict';
+  const CM = root.CubeModel || require('./cubemodel.js');
+  const N = 4;
+
+  // ---- 手の定義 ----
+  const AXIS = [1, 0, 2, 1, 0, 2];               // U,R,F,D,L,B → y,x,z
+  // 同じ軸の層に順番を付ける (L=0, Lw=1, Rw=2, R=3 など)
+  function layerId(face, wide) {
+    const positive = (face === 0 || face === 1 || face === 2); // U,R,F
+    if (positive) return wide ? 2 : 3;
+    return wide ? 1 : 0;
+  }
+  const MOVES = [];
+  for (let face = 0; face < 6; face++) {
+    for (let wide = 0; wide < 2; wide++) {
+      for (let amount = 1; amount <= 3; amount++) {
+        const mv = { face, layers: wide ? [0, 1] : [0], amount, axis: AXIS[face], layerId: layerId(face, wide), wide: !!wide };
+        mv.name = CM.moveName(mv);
+        mv.parityFlip = wide && amount !== 2 ? 1 : 0;
+        MOVES.push(mv);
+      }
+    }
+  }
+  const ALL = MOVES.map((_, i) => i);
+  // U/D センターを動かさない手: F,B,R,L の外側 + Uw, Dw
+  const KEEP_UD = MOVES.map((m, i) => ((m.face !== 0 && m.face !== 3 && !m.wide) || ((m.face === 0 || m.face === 3) && m.wide)) ? i : -1).filter(i => i >= 0);
+
+  // ---- センタースロット ----
+  const g = CM.geometry(N);
+  // F,R,B,L を先 (bit 0..15), U,D を後 (bit 16..23)
+  const faceOrder = [2, 1, 5, 4, 0, 3];
+  const centerSlots = [];
+  for (const f of faceOrder) for (const i of g.pieces.centers) if (g.face[i] === f) centerSlots.push(i);
+  const slotOfFacelet = new Map(centerSlots.map((fi, s) => [fi, s]));
+  const faceMask = new Array(6).fill(0);
+  centerSlots.forEach((fi, s) => { faceMask[g.face[fi]] |= (1 << s); });
+
+  // 各手のスロット置換 → バイト表
+  const T = new Array(MOVES.length * 3);
+  MOVES.forEach((mv, m) => {
+    const perm = CM.movePerm(N, mv);
+    const sp = new Array(24);
+    centerSlots.forEach((fi, s) => { sp[s] = slotOfFacelet.get(perm[fi]); });
+    for (let b = 0; b < 3; b++) {
+      const tab = new Uint32Array(256);
+      for (let v = 0; v < 256; v++) {
+        let out = 0;
+        for (let bit = 0; bit < 8; bit++) if (v & (1 << bit)) out |= (1 << sp[b * 8 + bit]);
+        tab[v] = out;
+      }
+      T[m * 3 + b] = tab;
+    }
+  });
+  function permMask(m, mask) {
+    return (T[m * 3] [mask & 255] | T[m * 3 + 1][(mask >>> 8) & 255] | T[m * 3 + 2][(mask >>> 16) & 255]) >>> 0;
+  }
+
+  // ---- 組合せ番号 ----
+  const C = [];
+  for (let n = 0; n <= 24; n++) { C[n] = []; for (let k = 0; k <= 8; k++) C[n][k] = (k === 0) ? 1 : (n === 0 ? 0 : (C[n - 1][k - 1] + C[n - 1][k])); }
+  function rankSub(mask) {
+    let r = 0, i = 1;
+    while (mask) {
+      const b = mask & -mask;
+      const pos = 31 - Math.clz32(b);
+      r += C[pos][i]; i++;
+      mask ^= b;
+    }
+    return r;
+  }
+  const POP16 = new Uint8Array(65536);
+  for (let i = 1; i < 65536; i++) POP16[i] = POP16[i >> 1] + (i & 1);
+  function pext16(maskB, maskA) { // maskA のビットを除いた位置に詰める
+    let out = 0;
+    let mb = maskB;
+    while (mb) {
+      const b = mb & -mb;
+      const pos = 31 - Math.clz32(b);
+      const below = POP16[maskA & ((1 << pos) - 1)];
+      out |= 1 << (pos - below);
+      mb ^= b;
+    }
+    return out;
+  }
+  const C16_4 = 1820, C12_4 = 495;
+  function rankPair(maskA, maskB) { return rankSub(maskA & 0xFFFF) * C12_4 + rankSub(pext16(maskB & 0xFFFF, maskA & 0xFFFF)); }
+
+  // ---- 枝刈り表 (BFS) ----
+  // kind: 'sub' (1 マスク) / 'pair' (2 マスク: 下位16bit ずつ 1 つの 32bit に詰める)
+  function buildTable(kind, size, goal, moveSet, rankFn) {
+    const dist = new Uint8Array(size).fill(255);
+    let frontier = new Uint32Array(1);
+    frontier[0] = goal >>> 0;
+    dist[rankFn(goal)] = 0;
+    let depth = 0, count = 1;
+    while (frontier.length) {
+      let next = new Uint32Array(Math.min(size, frontier.length * 12 + 16));
+      let nn = 0;
+      for (let i = 0; i < frontier.length; i++) {
+        const st = frontier[i];
+        for (let k = 0; k < moveSet.length; k++) {
+          const m = moveSet[k];
+          let ns;
+          if (kind === 'sub') ns = permMask(m, st);
+          else ns = (permMask(m, st & 0xFFFF) | (permMask(m, st >>> 16) << 16)) >>> 0;
+          const r = rankFn(ns);
+          if (dist[r] === 255) {
+            dist[r] = depth + 1; count++;
+            if (nn >= next.length) { const t = new Uint32Array(next.length * 2); t.set(next); next = t; }
+            next[nn++] = ns;
+          }
+        }
+      }
+      frontier = next.subarray(0, nn);
+      depth++;
+    }
+    return { dist, count, maxDepth: depth - 1 };
+  }
+
+  let tables = null;
+  function init(progress) {
+    if (tables) return tables;
+    const t0 = Date.now();
+    const rankSubFn = m => rankSub(m);
+    const rankPairFn = st => rankPair(st & 0xFFFF, st >>> 16);
+    tables = {};
+    tables.U4 = buildTable('sub', 10626, faceMask[0], ALL, rankSubFn);
+    tables.D4 = buildTable('sub', 10626, faceMask[3], ALL, rankSubFn);
+    if (progress) progress('UD4');
+    tables.UD8 = buildTable('sub', 735471, faceMask[0] | faceMask[3], ALL, rankSubFn);
+    if (progress) progress('UD8');
+    tables.FB = buildTable('pair', C16_4 * C12_4, (faceMask[2] | (faceMask[5] << 16)) >>> 0, KEEP_UD, rankPairFn);
+    if (progress) progress('FBRL');
+    tables.buildMs = Date.now() - t0;
+    return tables;
+  }
+
+  // ---- state (面番号ラベル) → センターマスク ----
+  function centerMasks(state) {
+    const masks = [0, 0, 0, 0, 0, 0];
+    centerSlots.forEach((fi, s) => { masks[state[fi]] |= (1 << s); });
+    return masks.map(m => m >>> 0);
+  }
+
+  // ---- IDA* ----
+  // phase: { moveSet, h(masks,parity), isGoal(masks,parity), maxDepth }
+  function idaStar(masks0, parity0, phase) {
+    const moveSet = phase.moveSet;
+    const path = [];
+    let nodes = 0;
+    const mk = new Array(60);
+    for (let i = 0; i < 60; i++) mk[i] = [0, 0, 0, 0, 0, 0];
+    const par = new Uint8Array(60);
+    for (let i = 0; i < 6; i++) mk[0][i] = masks0[i];
+    par[0] = parity0;
+
+    function dfs(depth, bound, prevAxis, prevLayer) {
+      nodes++;
+      const m = mk[depth];
+      const h = phase.h(m, par[depth]);
+      if (h === 0 && phase.isGoal(m, par[depth])) return true;
+      if (depth + h > bound) return false;
+      const nm = mk[depth + 1];
+      for (let k = 0; k < moveSet.length; k++) {
+        const mi = moveSet[k];
+        const mv = MOVES[mi];
+        if (mv.axis === prevAxis && mv.layerId <= prevLayer) continue;
+        for (let c = 0; c < 6; c++) nm[c] = permMask(mi, m[c]);
+        par[depth + 1] = par[depth] ^ mv.parityFlip;
+        path.push(mi);
+        if (dfs(depth + 1, bound, mv.axis, mv.layerId)) return true;
+        path.pop();
+      }
+      return false;
+    }
+    const h0 = phase.h(masks0, parity0);
+    if (h0 === 0 && phase.isGoal(masks0, parity0)) return { moves: [], nodes: 0 };
+    for (let bound = Math.max(1, h0); bound <= (phase.maxDepth || 30); bound++) {
+      if (dfs(0, bound, -1, -1)) return { moves: path.map(i => MOVES[i]), nodes };
+    }
+    return null;
+  }
+
+  function makePhases() {
+    const tb = init();
+    const U = faceMask[0], D = faceMask[3], F = faceMask[2], B = faceMask[5], R = faceMask[1], L = faceMask[4];
+    const hU = m => tb.U4.dist[rankSub(m[0])];
+    const hD = m => tb.D4.dist[rankSub(m[3])];
+    const hUD = m => tb.UD8.dist[rankSub((m[0] | m[3]) >>> 0)];
+    const hFB = m => tb.FB.dist[rankPair(m[2], m[5])];
+    return [
+      { // A1: U/D 色のセンターを U/D 面に集める
+        key: 'ud8', label: '上下のセンター色を上下面に集める', moveSet: ALL,
+        h: m => hUD(m), isGoal: m => ((m[0] | m[3]) >>> 0) === ((U | D) >>> 0), maxDepth: 30,
+      },
+      { // A2: U と D を分離
+        key: 'ud', label: '上面と下面のセンターを完成', moveSet: ALL,
+        h: m => Math.max(hU(m), hD(m), hUD(m)), isGoal: m => m[0] === U && m[3] === D, maxDepth: 30,
+      },
+      { // B1: F,B + エッジのパリティを偶数にそろえる (B2 は表引きなのでここで調整)
+        key: 'fb', label: '前面と後面のセンターを完成', moveSet: KEEP_UD,
+        h: (m, p) => Math.max(hFB(m), p), isGoal: (m, p) => m[2] === F && m[5] === B && p === 0, maxDepth: 30,
+      },
+    ];
+  }
+
+  const Search4 = { MOVES, ALL, KEEP_UD, init, centerMasks, idaStar, makePhases, faceMask, centerSlots, rankSub, rankPair, permMask };
+  if (typeof module !== 'undefined' && module.exports) module.exports = Search4;
+  else root.Search4 = Search4;
+})(typeof self !== 'undefined' ? self : globalThis);
+
+/* 自動生成: tools/precompute_b2.js  4×4 の R/L センター最終段階の最短手順表 (キー: R色スロットのビットマスク:パリティ) */
+(function(root){ const DATA_B2 = {
+ "15:0": "",
+ "15:1": "Uw R2 Uw R2 Uw R2 Uw R2 Uw",
+ "23:0": "Uw2 R' Uw2",
+ "23:1": "Uw R2 Uw F2 Uw L2 F' Dw L2 Uw",
+ "27:0": "R' Uw2 R' Uw2",
+ "27:1": "Uw' F2 Uw' F Uw' F' R Uw' F2 R' Uw'",
+ "29:0": "R Uw2 R' Uw2",
+ "29:1": "L' Uw' R2 Uw' L R2 Uw' R2 Uw' R2 Uw'",
+ "30:0": "R2 Uw2 R' Uw2",
+ "30:1": "Uw R2 F2 Uw R2 Uw2 F2 Uw' R Uw2",
+ "39:0": "R Uw2 R Uw2",
+ "39:1": "L Uw' R2 Uw' R2 Uw' L' R2 Uw' R2 Uw'",
+ "43:0": "Uw2 R Uw2",
+ "43:1": "Uw R2 Uw F2 Uw L2 F Dw L2 Uw",
+ "45:0": "R2 Uw2 R Uw2",
+ "45:1": "Uw R2 F2 Uw R2 Uw2 F2 Uw' R' Uw2",
+ "46:0": "R' Uw2 R Uw2",
+ "46:1": "L Uw' R2 Uw' L' R2 Uw' R2 Uw' R2 Uw'",
+ "51:0": "Uw2 R2 Uw2",
+ "51:1": "Uw R2 Uw2 F2 Uw F2 R2 Uw'",
+ "53:0": "R Uw2 R2 Uw2",
+ "53:1": "R' Uw R2 L2 Uw L2 R2 Uw'",
+ "54:0": "Uw2 R' Uw2 R2 Uw2 R' Uw2",
+ "54:1": "Uw' F2 Uw2 R2 F' Uw F Uw2 F2 R2 Uw'",
+ "57:0": "Uw2 R2 Uw2 R Uw2 R' Uw2",
+ "57:1": "Uw' F2 Uw2 R2 F Uw F' Uw2 F2 R2 Uw'",
+ "58:0": "R' Uw2 R2 Uw2",
+ "58:1": "R Uw R2 L2 Uw L2 R2 Uw'",
+ "60:0": "R2 Uw2 R2 Uw2",
+ "60:1": "Dw' F2 B2 Uw' L2 R2 Uw'",
+ "71:0": "R' Uw2 L Uw2",
+ "71:1": "R' Uw' R2 Uw' L R2 Uw' R2 Uw' R2 Uw'",
+ "75:0": "R2 Uw2 L Uw2",
+ "75:1": "Uw R2 Uw R2 Uw L R2 Uw R2 Uw",
+ "77:0": "Uw2 L Uw2",
+ "77:1": "Uw R2 Uw R2 L Uw R2 Uw R2 Uw",
+ "78:0": "R Uw2 L Uw2",
+ "78:1": "R Uw' R2 Uw' L R2 Uw' R2 Uw' R2 Uw'",
+ "83:0": "L Uw2 R2 Uw2",
+ "83:1": "L' Uw R2 L2 Uw' L2 R2 Uw'",
+ "85:0": "Uw2 R' L Uw2",
+ "85:1": "R L' Uw L2 R2 Uw' L2 R2 Uw'",
+ "86:0": "Uw2 R' Uw2 L' Uw2 L' Uw2",
+ "86:1": "Uw R' Uw' R L Uw' B F2 Uw B' F2 Uw'",
+ "89:0": "Uw2 L Uw2 R' Uw2 R' Uw2",
+ "89:1": "Uw R Uw' R' L Uw' B' F2 Uw B F2 Uw'",
+ "90:0": "R2 Uw2 L R' Uw2",
+ "90:1": "R' L' Uw L2 R2 Uw' L2 R2 Uw'",
+ "92:0": "L' Uw2 L2 Uw2",
+ "92:1": "L Uw R2 L2 Uw L2 R2 Uw'",
+ "99:0": "Uw2 R2 Uw2 L Uw2 R' Uw2",
+ "99:1": "Uw' R2 L Uw L' R2 Uw R Uw R' Uw'",
+ "101:0": "Uw2 L Uw2 L' Uw2 R' Uw2",
+ "101:1": "Uw R2 Uw F L Uw L' F Dw L2 F' Uw",
+ "102:0": "L Uw2 L' R' Uw2",
+ "102:1": "L Uw' L2 Dw' F' L2 Uw' L' F2 Uw' R2 Uw'",
+ "105:0": "Uw2 R L Uw2",
+ "105:1": "Uw' L2 Dw' F L2 Uw' L F2 Uw' R2 Uw'",
+ "106:0": "Uw2 R Uw2 L' Uw2 L' Uw2",
+ "106:1": "Uw R Uw2 F2 L Uw' L' F' Uw2 F2 R' Uw'",
+ "108:0": "Uw2 L2 Uw2 R' Uw2 R Uw2",
+ "108:1": "Uw' L Uw2 R F2 Uw' L' F2 Uw2 R' Uw'",
+ "113:0": "Uw2 R2 L Uw2",
+ "113:1": "Uw R2 Uw L Uw F2 Uw F2 R2 Uw'",
+ "114:0": "L Uw2 L' R2 Uw2",
+ "114:1": "Uw' F2 L2 Dw' L' F2 Uw' L' Uw' R2 Uw'",
+ "116:0": "L' Uw2 L2 R' Uw2",
+ "116:1": "Uw' L2 Dw' F' L2 Uw L F2 Uw' R2 Uw'",
+ "120:0": "R2 Uw2 L R2 Uw2",
+ "120:1": "Uw R2 Uw2 L Uw2 L2 Uw L2 R2 Uw'",
+ "135:0": "R2 Uw2 L' Uw2",
+ "135:1": "Uw R2 Uw R2 Uw L' R2 Uw R2 Uw",
+ "139:0": "R Uw2 L' Uw2",
+ "139:1": "Uw' L Uw' L' Uw' L2 R Uw' L2 R' Uw'",
+ "141:0": "R' Uw2 L' Uw2",
+ "141:1": "R' Uw' R2 Uw' L' R2 Uw' R2 Uw' R2 Uw'",
+ "142:0": "Uw2 L' Uw2",
+ "142:1": "Uw R2 Uw R2 L' Uw R2 Uw R2 Uw",
+ "147:0": "Uw2 R' Uw2 L2 Uw2 R' Uw2",
+ "147:1": "Uw B' Uw' L Dw' B F2 Uw L2 R' Uw'",
+ "149:0": "Uw2 R' Uw2 R' Uw2 L' Uw2",
+ "149:1": "Uw R' Uw2 F2 L' Uw' L F Uw2 F2 R Uw'",
+ "150:0": "Uw2 R' L' Uw2",
+ "150:1": "Uw' L2 Dw' F' L2 Uw' L' F2 Uw' R2 Uw'",
+ "153:0": "R Uw2 L' R' Uw2",
+ "153:1": "R Uw' L2 Dw' F' L2 Uw' L' F2 Uw' R2 Uw'",
+ "154:0": "Uw2 L' Uw2 R' Uw2 R' Uw2",
+ "154:1": "Uw R2 Uw F' L' Uw L F' Dw L2 F Uw",
+ "156:0": "Uw2 L' Uw2 R2 Uw2 R' Uw2",
+ "156:1": "Uw F2 B' Dw' B F2 Uw' B Uw R' Uw'",
+ "163:0": "L' Uw2 R2 Uw2",
+ "163:1": "L Uw R2 L2 Uw' L2 R2 Uw'",
+ "165:0": "L2 Uw2 L R' Uw2",
+ "165:1": "R L Uw L2 R2 Uw' L2 R2 Uw'",
+ "166:0": "Uw2 L' Uw2 L' Uw2 R' Uw2",
+ "166:1": "Uw R2 Uw F L' Uw L' F Dw L2 F' Uw",
+ "169:0": "Uw2 R Uw2 R' Uw2 L' Uw2",
+ "169:1": "Uw R Uw' R' L' Uw' B' F2 Uw B F2 Uw'",
+ "170:0": "Uw2 R L' Uw2",
+ "170:1": "R' L Uw L2 R2 Uw' L2 R2 Uw'",
+ "172:0": "L Uw2 L2 Uw2",
+ "172:1": "L' Uw R2 L2 Uw L2 R2 Uw'",
+ "177:0": "R Uw2 L' R2 Uw2",
+ "177:1": "R' Uw R2 F2 Uw' F2 Uw' L' Uw' R2 Uw'",
+ "178:0": "Uw2 R2 L' Uw2",
+ "178:1": "Uw R2 Uw L' Uw F2 Uw F2 R2 Uw'",
+ "180:0": "L2 Uw2 L2 R' Uw2",
+ "180:1": "Uw R2 Uw2 L' Uw2 L2 Uw L2 R2 Uw'",
+ "184:0": "R' Uw2 L' R2 Uw2",
+ "184:1": "Uw' L2 Dw' F L2 Uw L' F2 Uw' R2 Uw'",
+ "195:0": "R2 Uw2 L2 Uw2",
+ "195:1": "Uw R2 L2 Uw' L2 R2 Uw'",
+ "197:0": "R' Uw2 L2 Uw2",
+ "197:1": "R Uw R2 L2 Uw' L2 R2 Uw'",
+ "198:0": "Uw2 L' Uw2 L2 Uw2 R' Uw2",
+ "198:1": "Uw' R2 Uw' R2 L' Uw' L' R2 Uw' R2 Uw'",
+ "201:0": "Uw2 L2 Uw2 L' Uw2 R Uw2",
+ "201:1": "Uw' R2 Uw' R2 L Uw' L R2 Uw' R2 Uw'",
+ "202:0": "R Uw2 L2 Uw2",
+ "202:1": "R' Uw R2 L2 Uw' L2 R2 Uw'",
+ "204:0": "Uw2 L2 Uw2",
+ "204:1": "Uw F2 Uw2 L2 Uw L2 F2 Uw",
+ "209:0": "R' Uw2 L2 R' Uw2",
+ "209:1": "R Uw' F2 L2 Dw' F2 Uw' L' Uw' R2 Uw'",
+ "210:0": "R2 Uw2 L2 R' Uw2",
+ "210:1": "Uw R2 F2 Uw L2 Dw2 F2 Dw' R' Uw2",
+ "212:0": "Uw2 R' L2 Uw2",
+ "212:1": "Uw F2 Uw R' Uw L2 Uw L2 F2 Uw",
+ "216:0": "R Uw2 L2 R' Uw2",
+ "216:1": "R' Uw' F2 L2 Dw' F2 Uw' L' Uw' R2 Uw'",
+ "225:0": "L2 Uw2 L R2 Uw2",
+ "225:1": "Uw R2 F2 Uw L2 Dw2 F2 Dw' R Uw2",
+ "226:0": "L' Uw2 L' R2 Uw2",
+ "226:1": "Uw' F2 L2 Dw' L F2 Uw' L' Uw' R2 Uw'",
+ "228:0": "L Uw2 L2 R' Uw2",
+ "228:1": "Uw R2 F2 Uw' L' F2 Uw' L' Uw' R2 Uw'",
+ "232:0": "Uw2 R L2 Uw2",
+ "232:1": "Uw F2 Uw R Uw L2 Uw L2 F2 Uw",
+ "240:0": "Uw2 L2 R2 Uw2",
+ "240:1": "Uw R2 F2 Uw' F2 Uw' L2 Uw' R2 Uw'"
+};
+ if (typeof module !== 'undefined' && module.exports) module.exports = DATA_B2; else root.DATA_B2 = DATA_B2; })(typeof self !== 'undefined' ? self : globalThis);
+
+/*
+ * solver2.js - 2×2×2 の最適解ソルバー (DBL コーナー固定, U/R/F の手のみ, BFS 全探索表)
+ */
+(function (root) {
+  'use strict';
+  const CM = root.CubeModel || require('./cubemodel.js');
+  const Analysis = root.Analysis || require('./analysis.js');
+
+  const N = 2;
+  const MOVES = [];
+  for (const f of [0, 1, 2]) for (const a of [1, 2, 3]) MOVES.push({ face: f, layers: [0], amount: a });
+
+  let table = null;        // Uint8Array(3674160) 距離
+  let permMove = null;     // Uint16Array(5040*9)
+  let oriMove = null;      // Uint16Array(729*9)
+  let slotOrder = null;    // DBL 以外の 7 スロット index (geometry corners 配列の index)
+  let g = null;
+
+  function fact(n) { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; }
+
+  // 置換 (7 要素) → Lehmer コード
+  function permRank(p) {
+    let r = 0;
+    for (let i = 0; i < 7; i++) {
+      let c = 0;
+      for (let j = i + 1; j < 7; j++) if (p[j] < p[i]) c++;
+      r = r * (7 - i) + c;
+    }
+    return r;
+  }
+  function permUnrank(r) {
+    const p = new Array(7);
+    const digits = new Array(7);
+    for (let i = 6; i >= 0; i--) { digits[i] = r % (7 - i); r = Math.floor(r / (7 - i)); }
+    const avail = [0, 1, 2, 3, 4, 5, 6];
+    for (let i = 0; i < 7; i++) { p[i] = avail.splice(digits[i], 1)[0]; }
+    return p;
+  }
+  function oriRank(o) { let r = 0; for (let i = 0; i < 6; i++) r = r * 3 + o[i]; return r; }
+  function oriUnrank(r) {
+    const o = new Array(7); let s = 0;
+    for (let i = 5; i >= 0; i--) { o[i] = r % 3; s += o[i]; r = Math.floor(r / 3); }
+    o[6] = (3 - s % 3) % 3;
+    return o;
+  }
+
+  function init() {
+    if (table) return;
+    g = CM.geometry(N);
+    const corners = g.pieces.corners;
+    const dblIdx = corners.findIndex(c => c.name === 'DBL');
+    slotOrder = [];
+    for (let i = 0; i < 8; i++) if (i !== dblIdx) slotOrder.push(i);
+    // state(面番号) ← (perm, ori) 構築
+    function build(perm, ori) {
+      const st = new Uint8Array(24);
+      // DBL は固定
+      const dbl = corners[dblIdx];
+      for (let k = 0; k < 3; k++) st[dbl.facelets[k]] = dbl.faces[k];
+      for (let s = 0; s < 7; s++) {
+        const slot = corners[slotOrder[s]];
+        const piece = corners[slotOrder[perm[s]]];
+        for (let k = 0; k < 3; k++) st[slot.facelets[(ori[s] + k) % 3]] = piece.faces[k];
+      }
+      return st;
+    }
+    function extract(st) {
+      const po = Analysis.cornerPermOri(N, st);
+      const perm = slotOrder.map(si => slotOrder.indexOf(po.cp[si]));
+      const ori = slotOrder.map(si => po.co[si]);
+      return { perm, ori };
+    }
+    const perms = MOVES.map(m => CM.movePerm(N, m));
+    permMove = new Uint16Array(5040 * 9);
+    const idOri = [0, 0, 0, 0, 0, 0, 0];
+    for (let r = 0; r < 5040; r++) {
+      const p = permUnrank(r);
+      const st = build(p, idOri);
+      for (let m = 0; m < 9; m++) {
+        const e = extract(CM.applyPerm(st, perms[m]));
+        permMove[r * 9 + m] = permRank(e.perm);
+      }
+    }
+    oriMove = new Uint16Array(729 * 9);
+    const idPerm = [0, 1, 2, 3, 4, 5, 6];
+    for (let r = 0; r < 729; r++) {
+      const o = oriUnrank(r);
+      const st = build(idPerm, o);
+      for (let m = 0; m < 9; m++) {
+        const e = extract(CM.applyPerm(st, perms[m]));
+        oriMove[r * 9 + m] = oriRank(e.ori);
+      }
+    }
+    // BFS
+    const SIZE = 5040 * 729;
+    table = new Uint8Array(SIZE).fill(255);
+    let frontier = new Uint32Array([0]); // perm 0, ori 0 → index 0
+    table[0] = 0;
+    let depth = 0;
+    let total = 1;
+    while (frontier.length) {
+      const next = [];
+      for (let i = 0; i < frontier.length; i++) {
+        const idx = frontier[i];
+        const pr = Math.floor(idx / 729), or = idx % 729;
+        for (let m = 0; m < 9; m++) {
+          const nidx = permMove[pr * 9 + m] * 729 + oriMove[or * 9 + m];
+          if (table[nidx] === 255) { table[nidx] = depth + 1; next.push(nidx); total++; }
+        }
+      }
+      frontier = Uint32Array.from(next);
+      depth++;
+    }
+    return total;
+  }
+
+  // state: 面番号ラベルの 24 要素 (validate2 済み)
+  function solve(state) {
+    init();
+    const po = Analysis.cornerPermOri(N, state);
+    if (po.error) throw new Error(po.error);
+    const dblIdx = g.pieces.corners.findIndex(c => c.name === 'DBL');
+    if (po.cp[dblIdx] !== dblIdx || po.co[dblIdx] !== 0) throw new Error('internal: DBL corner not fixed');
+    let pr = permRank(slotOrder.map(si => slotOrder.indexOf(po.cp[si])));
+    let or = oriRank(slotOrder.map(si => po.co[si]));
+    const moves = [];
+    let d = table[pr * 729 + or];
+    if (d === 255) throw new Error('この状態は解けません（読み取りを確認してください）。');
+    while (d > 0) {
+      let found = false;
+      for (let m = 0; m < 9; m++) {
+        const npr = permMove[pr * 9 + m], nor = oriMove[or * 9 + m];
+        if (table[npr * 729 + nor] === d - 1) {
+          moves.push(MOVES[m]); pr = npr; or = nor; d--; found = true; break;
+        }
+      }
+      if (!found) throw new Error('internal: table descent failed');
+    }
+    return moves;
+  }
+
+  const Solver2 = { init, solve, MOVES };
+  if (typeof module !== 'undefined' && module.exports) module.exports = Solver2;
+  else root.Solver2 = Solver2;
+})(typeof self !== 'undefined' ? self : globalThis);
+
+/*
+ * solver4.js - 4×4×4 ソルバー (還元法: センター → エッジのペア化 → 3×3 として解く)
+ */
+(function (root) {
+  'use strict';
+  const CM = root.CubeModel || require('./cubemodel.js');
+  const Analysis = root.Analysis || require('./analysis.js');
+  const Search4 = root.Search4 || require('./search4.js');
+  const DATA_B2 = root.DATA_B2 || require('./data_b2.js');
+  const getCube = () => root.Cube || require('../vendor/cubejs/cube.js');
+
+  const N = 4;
+  const g = CM.geometry(N);
+  const FACES = CM.FACES;
+
+  // ---- エッジ(ウィング)の位置情報 ----
+  const wings = g.pieces.edges; // 24
+  const locations = {};         // name → [slotIdx, slotIdx]
+  wings.forEach((w, i) => { (locations[w.name] = locations[w.name] || []).push(i); });
+  const locList = Object.keys(locations).sort().map(k => locations[k]);
+  // 面の組 (lo*6+hi) → 0..11
+  const pairIndex = {};
+  locList.forEach((pair, idx) => { const w = wings[pair[0]]; pairIndex[w.faces[0] * 6 + w.faces[1]] = idx; });
+  const wingFacelets = [];
+  for (const w of wings) wingFacelets.push(w.facelets[0], w.facelets[1]);
+  // 解けた状態での各ウィング識別子 → スロット (パリティ計算用)
+  const solved = CM.solvedState(N);
+  const homeSlot = {};
+  wings.forEach((w, i) => { homeSlot[Analysis.wingIdentity(g, w, w.facelets.map(k => solved[k]))] = i; });
+
+  function wingParity(state) {
+    const p = wings.map((w, i) => homeSlot[Analysis.wingIdentity(g, w, w.facelets.map(k => state[k]))]);
+    return Analysis.permParity(p);
+  }
+
+  // ペアになっているエッジ(色の組)のビットマスク
+  function pairedMask(state) {
+    let mask = 0;
+    for (let i = 0; i < 12; i++) {
+      const [a, b] = locList[i];
+      const wa = wings[a], wb = wings[b];
+      const c0 = state[wa.facelets[0]], c1 = state[wa.facelets[1]];
+      if (c0 === state[wb.facelets[0]] && c1 === state[wb.facelets[1]]) {
+        const lo = Math.min(c0, c1), hi = Math.max(c0, c1);
+        const pi = pairIndex[lo * 6 + hi];
+        if (pi !== undefined) mask |= (1 << pi);
+      }
+    }
+    return mask;
+  }
+  function popcount(x) { let c = 0; while (x) { x &= x - 1; c++; } return c; }
+
+  // ---- マクロ (スライス → 差し替え → スライス戻し) ----
+  let macros = null;   // [{moves, perm, invPerm, len, name}]
+  let setups = null;   // [{moves, perm, invPerm, len}]  外側の手のみ, 長さ 0..3
+  let setupsByLen = null;
+
+  function buildMacroList() {
+    const list = [];
+    const S = ['Uw', "Uw'", 'Uw2', 'Dw', "Dw'", 'Dw2'];
+    const inv = { 'Uw': "Uw'", "Uw'": 'Uw', 'Uw2': 'Uw2', 'Dw': "Dw'", "Dw'": 'Dw', 'Dw2': 'Dw2' };
+    const X = [];
+    for (const f of ['R', 'L', 'F', 'B']) {
+      for (const ud of ['U', 'D']) {
+        for (const a of ['', '2', "'"]) {
+          X.push(`${f} ${ud}${a} ${f}'`);
+          X.push(`${f}' ${ud}${a} ${f}`);
+        }
+      }
+    }
+    // 2 組同時にペアにするタイプ: R F' U R' F など
+    for (const f1 of ['R', "R'", 'L', "L'"]) {
+      for (const f2 of ['F', "F'", 'B', "B'"]) {
+        for (const u of ['U', "U'", 'D', "D'"]) {
+          const i1 = f1.endsWith("'") ? f1[0] : f1 + "'";
+          const i2 = f2.endsWith("'") ? f2[0] : f2 + "'";
+          X.push(`${f1} ${f2} ${u} ${i1} ${i2}`);
+        }
+      }
+    }
+    // 最後の 2 組用 (フリップ): R U R' F R' F' R など
+    const flips = ["R U R' F R' F' R", "R U' R' F R' F' R", "L' U' L F' L F L'", "L' U L F' L F L'",
+      "R' D' R F' R F R'", "R' D R F' R F R'", "L D L' F L' F' L", "L D' L' F L' F' L",
+      "R U R' B' R B R'", "L' U' L B L' B' L", "F U F' R' F R F'", "F' U' F R F' R' F"];
+    for (const x of flips) X.push(x);
+    for (const s of S) for (const x of X) list.push(`${s} ${x} ${inv[s]}`);
+    return list;
+  }
+
+  function prepare() {
+    if (macros) return;
+    const solvedC = CM.solvedState(N);
+    macros = [];
+    for (const alg of buildMacroList()) {
+      const moves = CM.parseAlg(alg, N);
+      let perm = CM.identity(g.count);
+      for (const m of moves) perm = CM.composePerm(perm, CM.movePerm(N, m));
+      // センターを保存するか確認
+      const after = CM.applyPerm(solvedC, perm);
+      let ok = true;
+      for (const ci of g.pieces.centers) if (after[ci] !== solvedC[ci]) { ok = false; break; }
+      if (!ok) continue;
+      const invPerm = new Uint16Array(g.count);
+      for (let i = 0; i < g.count; i++) invPerm[perm[i]] = i;
+      macros.push({ moves, perm, invPerm, len: moves.length, name: alg });
+    }
+    // セットアップ (外側のみ)
+    const outer = [];
+    for (let f = 0; f < 6; f++) for (let a = 1; a <= 3; a++) outer.push({ face: f, layers: [0], amount: a });
+    setups = [];
+    setupsByLen = [[], [], [], []];
+    function rec(seq, perm, lastFace) {
+      const invPerm = new Uint16Array(g.count);
+      for (let i = 0; i < g.count; i++) invPerm[perm[i]] = i;
+      const e = { moves: seq.slice(), perm, invPerm, len: seq.length };
+      setups.push(e); setupsByLen[seq.length].push(e);
+      if (seq.length === 3) return;
+      for (const m of outer) {
+        if (m.face === lastFace) continue;
+        // 向かい合う面は順序を固定 (U<D, R<L, F<B) して重複を除く
+        if (lastFace >= 0 && Analysis.OPP[lastFace] === m.face && lastFace > m.face) continue;
+        seq.push(m);
+        rec(seq, CM.composePerm(perm, CM.movePerm(N, m)), m.face);
+        seq.pop();
+      }
+    }
+    rec([], CM.identity(g.count), -1);
+  }
+
+  // 最良の (セットアップ, マクロ) を 1 つ選ぶ
+  function bestStep(state, maxSetupLen) {
+    const before = pairedMask(state);
+    const nBefore = popcount(before);
+    let best = null;
+    const tmp = new Uint8Array(g.count);
+    for (let L = 0; L <= maxSetupLen; L++) {
+      for (const su of setupsByLen[L]) {
+        // state を setup で動かした後の値: after[k] = state[su.invPerm[k]]
+        for (const mac of macros) {
+          // 2 段階の逆置換: result[k] = state[su.invPerm[mac.invPerm[k]]]
+          let mask = 0;
+          for (let i = 0; i < 12; i++) {
+            const [a, b] = locList[i];
+            const wa = wings[a], wb = wings[b];
+            const c0 = state[su.invPerm[mac.invPerm[wa.facelets[0]]]];
+            const d0 = state[su.invPerm[mac.invPerm[wb.facelets[0]]]];
+            if (c0 !== d0) continue;
+            const c1 = state[su.invPerm[mac.invPerm[wa.facelets[1]]]];
+            const d1 = state[su.invPerm[mac.invPerm[wb.facelets[1]]]];
+            if (c1 !== d1) continue;
+            const lo = Math.min(c0, c1), hi = Math.max(c0, c1);
+            const pi = pairIndex[lo * 6 + hi];
+            if (pi !== undefined) mask |= (1 << pi);
+          }
+          if ((mask & before) !== before) continue;
+          const gain = popcount(mask) - nBefore;
+          if (gain <= 0) continue;
+          const cost = L + mac.len;
+          const score = gain / cost;
+          if (!best || score > best.score + 1e-9 || (Math.abs(score - best.score) < 1e-9 && gain > best.gain)) {
+            best = { setup: su, macro: mac, gain, cost, score };
+          }
+        }
+      }
+      if (best && L >= 1) break; // 短いセットアップで見つかれば十分
+    }
+    return best;
+  }
+
+  function pairEdges(state) {
+    prepare();
+    const moves = [];
+    let st = state;
+    let guard = 0;
+    while (popcount(pairedMask(st)) < 12) {
+      if (++guard > 40) throw new Error('エッジのペア化が収束しません');
+      let step = bestStep(st, 2);
+      if (!step) step = bestStep(st, 3);
+      if (!step) return { moves, state: st, stuck: true };
+      for (const m of step.setup.moves) moves.push(m);
+      for (const m of step.macro.moves) moves.push(m);
+      st = CM.applyPerm(st, step.setup.perm);
+      st = CM.applyPerm(st, step.macro.perm);
+    }
+    return { moves, state: st, stuck: false };
+  }
+
+  // ---- 4×4 → 3×3 ----
+  const IDX = [0, 1, 3];
+  function to3x3String(state) {
+    let s = '';
+    for (let f = 0; f < 6; f++) for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+      s += 'URFDLB'[state[f * 16 + IDX[r] * 4 + IDX[c]]];
+    }
+    return s;
+  }
+  function to3x3State(state) {
+    const out = new Uint8Array(54);
+    let k = 0;
+    for (let f = 0; f < 6; f++) for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) out[k++] = state[f * 16 + IDX[r] * 4 + IDX[c]];
+    return out;
+  }
+  function isReduced(state) {
+    for (const ci of g.pieces.centers) if (state[ci] !== g.face[ci]) return false;
+    return popcount(pairedMask(state)) === 12;
+  }
+
+  // パリティ手順 (初期化時にシミュレーションで検証する)
+  const PLL_PARITY_ALGS = ["2R2 U2 2R2 Uw2 2R2 2U2", "Rw2 R2 U2 Rw2 R2 Uw2 Rw2 R2 Uw2 U2"];
+  const OLL_PARITY_ALGS = ["Rw U2 x Rw U2 Rw U2 Rw' U2 Lw U2 Rw' U2 Rw U2 Rw' U2 Rw'", "Rw U2 Rw U2 Rw U2 Rw' U2 Lw U2 Rw' U2 Rw U2 Rw' U2 Rw'"];
+  let pllParity = null, ollParity = null;
+
+  function verifyParityAlgs() {
+    const solvedC = CM.solvedState(N);
+    for (const alg of PLL_PARITY_ALGS) {
+      const mv = CM.parseAlg(alg, N);
+      const st = CM.applyMoves(N, solvedC, mv);
+      if (!isReduced(st)) continue;
+      const s3 = to3x3State(st);
+      const co = Analysis.cornerPermOri(3, s3), eo = Analysis.edgePermOri3(s3);
+      if (co.error || eo.error) continue;
+      if (Analysis.permParity(co.cp) !== Analysis.permParity(eo.ep) && eo.eo.reduce((a, b) => a + b) % 2 === 0) { pllParity = mv; break; }
+    }
+    for (const alg of OLL_PARITY_ALGS) {
+      let mv;
+      try { mv = CM.parseAlg(alg, N); } catch (e) { continue; }
+      const st = CM.applyMoves(N, solvedC, mv);
+      if (!isReduced(st)) continue;
+      const s3 = to3x3State(st);
+      const co = Analysis.cornerPermOri(3, s3), eo = Analysis.edgePermOri3(s3);
+      if (co.error || eo.error) continue;
+      if (eo.eo.reduce((a, b) => a + b) % 2 === 1) { ollParity = mv; break; }
+    }
+    if (!pllParity) throw new Error('PLL パリティ手順の検証に失敗');
+  }
+
+  let initialized = false;
+  function init(progress) {
+    if (initialized) return;
+    Search4.init(progress);
+    prepare();
+    verifyParityAlgs();
+    const Cube = getCube();
+    if (!Cube._solverReady) { Cube.initSolver(); Cube._solverReady = true; }
+    initialized = true;
+  }
+
+  // state: 面番号ラベル (validate4 済み)
+  function solve(state) {
+    init();
+    const phases = [];
+    let st = state;
+    let parity = wingParity(st);
+    // センター
+    const ph = Search4.makePhases();
+    const centerMoves = [];
+    for (const p of ph) {
+      const res = Search4.idaStar(Search4.centerMasks(st), parity, p);
+      if (!res) throw new Error('センターの探索に失敗 (' + p.key + ')');
+      st = CM.applyMoves(N, st, res.moves);
+      for (const m of res.moves) parity ^= m.parityFlip;
+      phases.push({ key: 'center-' + p.key, label: p.label, moves: res.moves.map(m => ({ face: m.face, layers: m.layers, amount: m.amount })) });
+    }
+    // 最後の R/L センター: 表引き
+    {
+      const slots = Search4.centerSlots.slice(0, 16);
+      const rlSlots = []; slots.forEach((fi, i) => { if (g.face[fi] === 1 || g.face[fi] === 4) rlSlots.push(fi); });
+      let mask = 0;
+      rlSlots.forEach((fi, b) => { if (st[fi] === 1) mask |= (1 << b); });
+      if (parity !== 0) throw new Error('internal: parity not fixed before B2');
+      const alg = DATA_B2[mask + ':' + parity];
+      if (alg === undefined) throw new Error('internal: no B2 entry for ' + mask);
+      const mv = alg ? CM.parseAlg(alg, N) : [];
+      st = CM.applyMoves(N, st, mv);
+      phases.push({ key: 'center-rl', label: '左右面のセンターを完成', moves: mv });
+    }
+    for (const ci of g.pieces.centers) if (st[ci] !== g.face[ci]) throw new Error('internal: centers not solved');
+    if (wingParity(st) !== 0) throw new Error('internal: wing parity odd after centers');
+    // エッジのペア化
+    const pe = pairEdges(st);
+    if (pe.stuck) { const e = new Error('エッジのペア化に失敗しました'); e.stuckState = pe.state; throw e; }
+    st = pe.state;
+    phases.push({ key: 'edges', label: 'エッジを 2 枚ずつペアにする', moves: pe.moves });
+    if (!isReduced(st)) throw new Error('internal: not reduced');
+    // パリティ
+    let s3 = to3x3State(st);
+    let co = Analysis.cornerPermOri(3, s3), eo = Analysis.edgePermOri3(s3);
+    if (co.error || eo.error) throw new Error('internal: 3x3 conversion failed');
+    const parityMoves = [];
+    if (eo.eo.reduce((a, b) => a + b) % 2 === 1) {
+      if (!ollParity) throw new Error('internal: OLL parity encountered');
+      st = CM.applyMoves(N, st, ollParity); parityMoves.push(...ollParity);
+      s3 = to3x3State(st); co = Analysis.cornerPermOri(3, s3); eo = Analysis.edgePermOri3(s3);
+    }
+    if (Analysis.permParity(co.cp) !== Analysis.permParity(eo.ep)) {
+      st = CM.applyMoves(N, st, pllParity); parityMoves.push(...pllParity);
+    }
+    if (parityMoves.length) phases.push({ key: 'parity', label: 'パリティ（4×4 特有のずれ）を修正', moves: parityMoves });
+    // 3×3 として解く
+    const Cube = getCube();
+    const cube = Cube.fromString(to3x3String(st));
+    const sol = cube.solve();
+    const mv3 = sol.trim() ? CM.parseAlg(sol, 3) : [];
+    st = CM.applyMoves(N, st, mv3);
+    phases.push({ key: 'cube3', label: '3×3 として仕上げる', moves: mv3 });
+    if (!CM.isSolved(st, N)) throw new Error('internal: final state not solved');
+    const moves = [];
+    for (const p of phases) { p.moves = CM.simplify(p.moves); for (const m of p.moves) moves.push(m); }
+    return { phases, moves };
+  }
+
+  const Solver4 = { init, solve, pairEdges, wingParity, pairedMask, isReduced, to3x3String, to3x3State };
+  if (typeof module !== 'undefined' && module.exports) module.exports = Solver4;
+  else root.Solver4 = Solver4;
+})(typeof self !== 'undefined' ? self : globalThis);
+
+/* worker.js - 解法計算用 Web Worker (UI をブロックしないため) */
+/* global importScripts */
+(function () {
+  'use strict';
+  if (typeof importScripts === 'function' && !self.CubeModel) {
+    importScripts('cubemodel.js', 'analysis.js', '../vendor/cubejs/cube.js', '../vendor/cubejs/solve.js', 'search4.js', 'data_b2.js', 'solver2.js', 'solver4.js');
+  }
+  const CM = self.CubeModel, Analysis = self.Analysis, Solver2 = self.Solver2, Solver4 = self.Solver4, Search4 = self.Search4;
+  const ready = { 2: false, 3: false, 4: false };
+
+  function ensure(N, post) {
+    if (ready[N]) return;
+    const t0 = Date.now();
+    if (N === 2) { Solver2.init(); }
+    else if (N === 3) { if (!self.Cube._solverReady) { self.Cube.initSolver(); self.Cube._solverReady = true; } }
+    else if (N === 4) { Solver4.init(k => post({ cmd: 'progress', N, stage: k })); }
+    ready[N] = true;
+    post({ cmd: 'ready', N, ms: Date.now() - t0 });
+  }
+
+  function solve3(state) {
+    const str = Array.from(state).map(v => 'URFDLB'[v]).join('');
+    const cube = self.Cube.fromString(str);
+    const sol = cube.solve();
+    const mv = sol.trim() ? CM.parseAlg(sol, 3) : [];
+    const after = CM.applyMoves(3, state, mv);
+    if (!CM.isSolved(after, 3)) throw new Error('internal: 3x3 solution check failed');
+    return { phases: [{ key: 'cube3', label: '3×3 を解く（Kociemba 2 段階法）', moves: mv }], moves: mv };
+  }
+
+  self.onmessage = function (ev) {
+    const msg = ev.data;
+    const post = m => self.postMessage(m);
+    try {
+      if (msg.cmd === 'init') { ensure(msg.N, post); return; }
+      if (msg.cmd === 'solve') {
+        const N = msg.N;
+        ensure(N, post);
+        const v = Analysis.validate(N, Uint8Array.from(msg.labels));
+        if (v.error) { post({ cmd: 'solved', id: msg.id, error: v.error }); return; }
+        const t0 = Date.now();
+        let res;
+        if (N === 2) { const mv = Solver2.solve(v.state); res = { phases: [{ key: 'cube2', label: '2×2 を最短手順で解く', moves: mv }], moves: mv }; }
+        else if (N === 3) res = solve3(v.state);
+        else res = Solver4.solve(v.state);
+        // 面番号 → 色ラベル の対応も返す (表示用)
+        const faceToLabel = {};
+        for (const k in v.map) faceToLabel[v.map[k]] = +k;
+        post({ cmd: 'solved', id: msg.id, N, phases: res.phases.map(p => ({ key: p.key, label: p.label, moves: p.moves.map(m => ({ face: m.face, layers: m.layers, amount: m.amount })) })), state: Array.from(v.state), faceToLabel, ms: Date.now() - t0 });
+      }
+    } catch (e) {
+      post({ cmd: 'solved', id: msg.id, error: (e && e.message) || String(e) });
+    }
+  };
+})();
+
+</script>
+<script>window.__WORKER_SRC__ = document.getElementById('worker-src').textContent;</script>
+<script>
+/*
+ * cubemodel.js - 汎用 N×N×N キューブモデル（2×2 / 3×3 / 4×4 共通）
+ *
+ * 面の番号:  U=0  R=1  F=2  D=3  L=4  B=5
+ * ステッカー(facelet)番号: face*N*N + row*N + col
+ *   各面の row/col の向きは Kociemba / cubejs と同じ展開図の向き:
+ *     U: 上から見て B が上, L が左     R: 右から見て U が上, F が左
+ *     F: 正面から見て U が上, L が左   D: 下から見て F が上, L が左
+ *     L: 左から見て U が上, B が左     B: 後ろから見て U が上, R が左
+ * 3D 座標系: x→R, y→U, z→F (右手系)。キュービー座標は 2 倍した整数で持つ。
+ */
+(function (root) {
+  'use strict';
+
+  const FACES = ['U', 'R', 'F', 'D', 'L', 'B'];
+  const NORMALS = [
+    [0, 1, 0],  // U
+    [1, 0, 0],  // R
+    [0, 0, 1],  // F
+    [0, -1, 0], // D
+    [-1, 0, 0], // L
+    [0, 0, -1], // B
+  ];
+
+  const cache = {};
+
+  function cross(a, b) {
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  }
+  function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+  // 面 f の法線方向から見て時計回りに 90° 回す回転（ベクトル用, 成分は整数）
+  function rotCW(n, v) {
+    // v' = -(n × v) + n (n·v)
+    const c = cross(n, v);
+    const d = dot(n, v);
+    return [-c[0] + n[0] * d, -c[1] + n[1] * d, -c[2] + n[2] * d];
+  }
+
+  function key(p, n) {
+    return p[0] + ',' + p[1] + ',' + p[2] + '|' + n[0] + ',' + n[1] + ',' + n[2];
+  }
+
+  // 幾何情報を構築
+  function geometry(N) {
+    if (cache[N]) return cache[N];
+    const count = 6 * N * N;
+    const M = N - 1; // 2倍座標での最大値 (= 2*(N-1)/2)
+    const pos = new Array(count);  // キュービー中心座標 (2倍)
+    const nrm = new Array(count);  // 法線
+    const face = new Uint8Array(count);
+    const row = new Uint8Array(count);
+    const col = new Uint8Array(count);
+    const lookup = new Map();
+    for (let f = 0; f < 6; f++) {
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          const i = f * N * N + r * N + c;
+          let p;
+          // 2倍座標: a = 2c-(N-1), b = 2r-(N-1)
+          const a = 2 * c - M, b = 2 * r - M;
+          switch (f) {
+            case 0: p = [a, M, b]; break;          // U: x=col, z=row(B→F)
+            case 1: p = [M, -b, -a]; break;        // R: z=-col(F→B), y=-row
+            case 2: p = [a, -b, M]; break;         // F
+            case 3: p = [a, -M, -b]; break;        // D: z=-row (F→B)
+            case 4: p = [-M, -b, a]; break;        // L: z=col (B→F)
+            case 5: p = [-a, -b, -M]; break;       // B: x=-col (R→L)
+          }
+          pos[i] = p; nrm[i] = NORMALS[f]; face[i] = f; row[i] = r; col[i] = c;
+          lookup.set(key(p, NORMALS[f]), i);
+        }
+      }
+    }
+    // 1層だけ時計回りに回す置換 layerPerm[f][d] : perm[i] = 移動先
+    const layerPerm = [];
+    for (let f = 0; f < 6; f++) {
+      layerPerm[f] = [];
+      const n = NORMALS[f];
+      const axis = n[0] !== 0 ? 0 : (n[1] !== 0 ? 1 : 2);
+      const sign = n[axis];
+      for (let d = 0; d < N; d++) {
+        const coord = sign * (M - 2 * d);
+        const perm = new Uint16Array(count);
+        for (let i = 0; i < count; i++) {
+          if (pos[i][axis] === coord) {
+            const p2 = rotCW(n, pos[i]);
+            const n2 = rotCW(n, nrm[i]);
+            const j = lookup.get(key(p2, n2));
+            if (j === undefined) throw new Error('geometry error');
+            perm[i] = j;
+          } else perm[i] = i;
+        }
+        layerPerm[f][d] = perm;
+      }
+    }
+    const g = { N, count, pos, nrm, face, row, col, layerPerm, lookup, moveCache: new Map() };
+    g.pieces = analyzePieces(g);
+    cache[N] = g;
+    return g;
+  }
+
+  // ピース解析: コーナー / エッジ(ウィング) / センター
+  function analyzePieces(g) {
+    const { N, count, pos, nrm } = g;
+    const M = N - 1;
+    const byCubie = new Map();
+    for (let i = 0; i < count; i++) {
+      const k = pos[i].join(',');
+      if (!byCubie.has(k)) byCubie.set(k, []);
+      byCubie.get(k).push(i);
+    }
+    const corners = [], edges = [], centers = [];
+    for (const [k, fl] of byCubie) {
+      const p = pos[fl[0]];
+      const onFace = fl.length;
+      if (onFace === 3) {
+        // U/D ステッカーを先頭に、外から見て時計回りに並べる
+        let a = fl.find(i => nrm[i][1] !== 0);
+        const rest = fl.filter(i => i !== a);
+        let b = rest[0], c = rest[1];
+        if (dot(cross(nrm[a], nrm[b]), p) > 0) { const t = b; b = c; c = t; }
+        corners.push({ facelets: [a, b, c], pos: p });
+      } else if (onFace === 2) {
+        edges.push({ facelets: fl.slice(), pos: p });
+      } else if (onFace === 1) {
+        centers.push(fl[0]);
+      }
+    }
+    // 安定した並び順にする
+    const sortKey = o => o.pos.join(',');
+    corners.sort((x, y) => sortKey(x) < sortKey(y) ? -1 : 1);
+    edges.sort((x, y) => sortKey(x) < sortKey(y) ? -1 : 1);
+    centers.sort((x, y) => x - y);
+    // エッジの並び: 同じ「エッジ位置(2面の組)」ごとにまとめる
+    for (const e of edges) {
+      const fa = g.face[e.facelets[0]], fb = g.face[e.facelets[1]];
+      e.faces = [fa, fb].sort((x, y) => x - y);
+      // facelets を faces の順に並べ替え
+      if (g.face[e.facelets[0]] !== e.faces[0]) e.facelets.reverse();
+      // エッジ軸方向の位置 t = p · (n_a × n_b)  (a<b の順)
+      const d = cross(nrm[e.facelets[0]], nrm[e.facelets[1]]);
+      e.t = dot(p3(e), d);
+      function p3(ed) { return ed.pos; }
+      // 4×4 ではウィングのキラリティ (t の符号) が piece の種類になる
+      e.chir = e.t > 0 ? 1 : (e.t < 0 ? -1 : 0);
+      // 位置ラベル (例 "UF") とエッジ位置 id
+      e.name = FACES[e.faces[0]] + FACES[e.faces[1]];
+    }
+    for (const c of corners) {
+      c.faces = c.facelets.map(i => g.face[i]);
+      c.name = c.faces.map(f => FACES[f]).join('');
+    }
+    return { corners, edges, centers };
+  }
+
+  // ---- 手順(ムーブ)の表現 ----
+  // move = { face: 0..5, layers: [depth...], amount: 1|2|3 }  amount は時計回り 90° の回数
+  // 記法:  R  R2  R'  Rw  Rw2  Rw'  2R (内側1層のみ)  3Rw(3層)  x y z (全体回転)
+  const MOVE_RE = /^(\d*)([URFDLBurfdlbxyz])(w?)(2|'|3)?$/;
+  const ROT_FACE = { x: 1, y: 0, z: 2 };
+
+  function parseMove(str, N) {
+    const m = MOVE_RE.exec(str.trim());
+    if (!m) throw new Error('不正な手順: ' + str);
+    let num = m[1] ? parseInt(m[1], 10) : 0;
+    let ch = m[2];
+    let wide = m[3] === 'w';
+    let amount = m[4] === '2' ? 2 : (m[4] === "'" || m[4] === '3') ? 3 : 1;
+    let layers;
+    let face;
+    if ('xyz'.indexOf(ch) >= 0) {
+      face = ROT_FACE[ch];
+      layers = []; for (let d = 0; d < N; d++) layers.push(d);
+      return { face, layers, amount, rotation: true, name: str.trim() };
+    }
+    if (ch === ch.toLowerCase()) { // 小文字 = wide (SiGN)
+      ch = ch.toUpperCase(); wide = true;
+    }
+    face = FACES.indexOf(ch);
+    if (wide) {
+      const n = num || 2;
+      layers = []; for (let d = 0; d < n; d++) layers.push(d);
+    } else if (num > 1) {
+      layers = [num - 1];
+    } else layers = [0];
+    return { face, layers, amount, name: str.trim() };
+  }
+
+  function moveName(mv) {
+    if (mv.rotation) {
+      const r = ['y', 'x', 'z'][mv.face];
+      return r + (mv.amount === 2 ? '2' : mv.amount === 3 ? "'" : '');
+    }
+    let s = '';
+    const L = mv.layers;
+    if (L.length === 1) {
+      s = (L[0] === 0 ? '' : (L[0] + 1)) + FACES[mv.face];
+    } else {
+      s = (L.length === 2 ? '' : L.length) + FACES[mv.face] + 'w';
+    }
+    return s + (mv.amount === 2 ? '2' : mv.amount === 3 ? "'" : '');
+  }
+
+  function identity(count) {
+    const p = new Uint16Array(count);
+    for (let i = 0; i < count; i++) p[i] = i;
+    return p;
+  }
+  function composePerm(a, b) { // 先に a, 次に b
+    const c = new Uint16Array(a.length);
+    for (let i = 0; i < a.length; i++) c[i] = b[a[i]];
+    return c;
+  }
+  function movePerm(N, mv) {
+    const g = geometry(N);
+    const k = mv.face + ':' + mv.layers.join('.') + ':' + mv.amount;
+    let p = g.moveCache.get(k);
+    if (p) return p;
+    let q = identity(g.count);
+    for (const d of mv.layers) {
+      for (let a = 0; a < mv.amount; a++) q = composePerm(q, g.layerPerm[mv.face][d]);
+    }
+    g.moveCache.set(k, q);
+    return q;
+  }
+  function applyPerm(state, perm) {
+    const out = new Uint8Array(state.length);
+    for (let i = 0; i < state.length; i++) out[perm[i]] = state[i];
+    return out;
+  }
+  function applyMoves(N, state, moves) {
+    let s = state;
+    for (const m of moves) {
+      const mv = typeof m === 'string' ? parseMove(m, N) : m;
+      s = applyPerm(s, movePerm(N, mv));
+    }
+    return s;
+  }
+  function parseAlg(str, N) {
+    return str.trim().split(/\s+/).filter(Boolean).map(t => parseMove(t, N));
+  }
+  function solvedState(N) {
+    const s = new Uint8Array(6 * N * N);
+    for (let i = 0; i < s.length; i++) s[i] = Math.floor(i / (N * N));
+    return s;
+  }
+  function isSolved(state, N) {
+    for (let f = 0; f < 6; f++) {
+      const c = state[f * N * N];
+      for (let i = 1; i < N * N; i++) if (state[f * N * N + i] !== c) return false;
+    }
+    return true;
+  }
+  function invertMoves(moves) {
+    return moves.slice().reverse().map(m => ({ face: m.face, layers: m.layers, amount: (4 - m.amount) % 4 || 0, rotation: m.rotation }))
+      .filter(m => m.amount !== 0);
+  }
+  // 同じ層の連続する手を結合 (R R → R2, R R' → 消去)
+  function simplify(moves) {
+    const out = [];
+    for (const m of moves) {
+      const last = out[out.length - 1];
+      if (last && last.face === m.face && last.layers.join() === m.layers.join() && !last.rotation && !m.rotation) {
+        const a = (last.amount + m.amount) % 4;
+        out.pop();
+        if (a !== 0) out.push({ face: m.face, layers: m.layers, amount: a });
+      } else out.push({ face: m.face, layers: m.layers, amount: m.amount, rotation: m.rotation });
+    }
+    // 2 回繰り返して連鎖的な消去にも対応
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (let i = 0; i + 1 < out.length; i++) {
+        const a = out[i], b = out[i + 1];
+        if (a.face === b.face && a.layers.join() === b.layers.join() && !a.rotation && !b.rotation) {
+          const am = (a.amount + b.amount) % 4;
+          out.splice(i, 2);
+          if (am !== 0) out.splice(i, 0, { face: a.face, layers: a.layers, amount: am });
+          changed = true; break;
+        }
+      }
+    }
+    return out;
+  }
+  function algToString(moves) { return moves.map(moveName).join(' '); }
+
+  // 乱数スクランブル (テスト用)
+  function randomScramble(N, len, rng) {
+    rng = rng || Math.random;
+    const moves = [];
+    let lastFace = -1;
+    for (let i = 0; i < len; i++) {
+      let f;
+      do { f = Math.floor(rng() * 6); } while (f === lastFace);
+      lastFace = f;
+      const amount = 1 + Math.floor(rng() * 3);
+      let layers = [0];
+      if (N >= 4 && rng() < 0.4) layers = [0, 1];
+      moves.push({ face: f, layers, amount });
+    }
+    return moves;
+  }
+
+  const CubeModel = {
+    FACES, NORMALS, geometry, parseMove, parseAlg, moveName, movePerm, applyPerm, applyMoves,
+    solvedState, isSolved, invertMoves, simplify, algToString, randomScramble, composePerm, identity,
+    cross, dot,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = CubeModel;
+  else root.CubeModel = CubeModel;
+})(typeof self !== 'undefined' ? self : globalThis);
+
+</script>
+<script>
+/*
+ * analysis.js - スキャン結果(色ラベル)の解析・検証・配色スキームの決定
+ *
+ * 入力の state は facelet ごとの「色ラベル」(0..5) の配列。
+ * ラベルは任意だが、解法計算では「面番号 (U=0,R=1,F=2,D=3,L=4,B=5)」に
+ * 揃えた状態を使うので、ラベル→面 の対応 (scheme) を決めて relabel する。
+ */
+(function (root) {
+  'use strict';
+  const CM = root.CubeModel || (typeof require !== 'undefined' ? require('./cubemodel.js') : null);
+  const FACES = CM.FACES;
+  const OPP = [3, 4, 5, 0, 1, 2];
+
+  // 各コーナー位置の色 (時計回り, 先頭は U/D 面側)
+  function cornerColors(N, state) {
+    const g = CM.geometry(N);
+    return g.pieces.corners.map(c => ({ slot: c, colors: c.facelets.map(i => state[i]) }));
+  }
+
+  // コーナーの色情報から「どの色がどの色の反対か」と「向き(右手系)」を決める。
+  // anchor: { d, b, l } ... DBL 位置のコーナーが持つ色を D, B, L に割り当てる
+  function deriveScheme(N, state) {
+    const corners = cornerColors(N, state);
+    const labels = new Set(state);
+    if (labels.size !== 6) return { error: '色は 6 種類ちょうど必要です（現在 ' + labels.size + ' 種類）。' };
+    // 隣接関係
+    const adj = {};
+    for (const l of labels) adj[l] = new Set();
+    for (const c of corners) {
+      const [a, b, d] = c.colors;
+      if (a === b || b === d || a === d) return { error: '同じ色が 2 つ以上あるコーナーがあります。読み取りを修正してください。' };
+      adj[a].add(b); adj[a].add(d); adj[b].add(a); adj[b].add(d); adj[d].add(a); adj[d].add(b);
+    }
+    const opp = {};
+    for (const l of labels) {
+      const others = [...labels].filter(x => x !== l && !adj[l].has(x));
+      if (others.length !== 1) return { error: '色の組み合わせが実際のキューブと合いません（反対の面の色が決められません）。コーナーの色を確認してください。' };
+      opp[l] = others[0];
+    }
+    // DBL 位置のコーナーを基準にする
+    const dbl = corners.find(c => c.slot.name === 'DBL');
+    const dColor = dbl.colors[0];
+    // 時計回り [D, B, L] の順 (DBL コーナーの facelets は [D面, 次, 次] の時計回り)
+    const faces = dbl.slot.faces; // 例 [3,5,4] = D,B,L の並び (時計回り)
+    const map = {};
+    for (let k = 0; k < 3; k++) {
+      map[dbl.colors[k]] = faces[k];
+      map[opp[dbl.colors[k]]] = OPP[faces[k]];
+    }
+    if (Object.keys(map).length !== 6) return { error: '配色の決定に失敗しました。' };
+    return { map, opp };
+  }
+
+  // 3×3 はセンターの色でスキームを決める
+  function schemeFromCenters(state) {
+    const map = {};
+    for (let f = 0; f < 6; f++) {
+      const c = state[f * 9 + 4];
+      if (map[c] !== undefined) return { error: 'センターの色が重複しています（' + FACES[map[c]] + ' 面と ' + FACES[f] + ' 面）。' };
+      map[c] = f;
+    }
+    return { map };
+  }
+
+  function relabel(state, map) {
+    const out = new Uint8Array(state.length);
+    for (let i = 0; i < state.length; i++) {
+      const f = map[state[i]];
+      if (f === undefined) throw new Error('relabel: unknown label ' + state[i]);
+      out[i] = f;
+    }
+    return out;
+  }
+
+  function countCheck(N, state) {
+    const cnt = new Array(6).fill(0);
+    for (const v of state) cnt[v]++;
+    const bad = [];
+    for (let i = 0; i < 6; i++) if (cnt[i] !== N * N) bad.push(i);
+    return { cnt, bad };
+  }
+
+  // コーナーの置換・向きを求める (state は面番号ラベル)
+  function cornerPermOri(N, state) {
+    const g = CM.geometry(N);
+    const corners = g.pieces.corners;
+    const byName = {};
+    corners.forEach((c, idx) => { byName[c.faces.slice().sort().join(',')] = idx; });
+    const cp = [], co = [];
+    for (const c of corners) {
+      const cols = c.facelets.map(i => state[i]);
+      const key = cols.slice().sort().join(',');
+      const pid = byName[key];
+      if (pid === undefined) return { error: FACES[c.faces[0]] + FACES[c.faces[1]] + FACES[c.faces[2]] + ' の位置のコーナーの色 (' + cols.map(x => FACES[x]).join('') + ') は実在しない組み合わせです。' };
+      const o = cols.findIndex(x => x === 0 || x === 3);
+      if (o < 0) return { error: 'コーナーに上面/下面の色がありません。' };
+      // 色の時計回り順が正しいか (鏡像になっていないか)
+      const piece = corners[pid];
+      const expect = piece.faces; // 時計回り [UD, a, b]
+      const rotated = [cols[o], cols[(o + 1) % 3], cols[(o + 2) % 3]];
+      if (rotated[1] !== expect[1]) return { error: 'コーナー ' + cols.map(x => FACES[x]).join('') + ' の色の並びが鏡像になっています（読み取り位置がずれている可能性）。' };
+      cp.push(pid); co.push(o);
+    }
+    return { cp, co };
+  }
+
+  function permParity(p) {
+    let par = 0;
+    const seen = new Array(p.length).fill(false);
+    for (let i = 0; i < p.length; i++) {
+      if (seen[i]) continue;
+      let len = 0, j = i;
+      while (!seen[j]) { seen[j] = true; j = p[j]; len++; }
+      par ^= (len - 1) & 1;
+    }
+    return par;
+  }
+
+  // 3×3 のエッジ置換・向き (Kociemba の定義: U/D 色が U/D/F/B 面側にあれば向き 0)
+  function edgePermOri3(state) {
+    const g = CM.geometry(3);
+    const edges = g.pieces.edges;
+    const byName = {};
+    edges.forEach((e, idx) => { byName[e.faces.join(',')] = idx; });
+    const ep = [], eo = [];
+    for (const e of edges) {
+      const cols = e.facelets.map(i => state[i]);
+      const key = cols.slice().sort((a, b) => a - b).join(',');
+      const pid = byName[key];
+      if (pid === undefined || cols[0] === cols[1]) return { error: FACES[e.faces[0]] + FACES[e.faces[1]] + ' の位置のエッジの色 (' + cols.map(x => FACES[x]).join('') + ') は実在しない組み合わせです。' };
+      // 向き: facelets[0] は faces[0] 面側。piece の faces[0] 色が位置の faces[0] 側にあれば 0
+      const piece = edges[pid];
+      let o;
+      if (cols[0] === piece.faces[0]) o = 0; else o = 1;
+      // Kociemba 流の向きは「U/D の色が U/D 面か, なければ F/B 色が F/B 面か」。
+      // 上の定義 (faces の小さい番号側) は、ペアごとに一貫していれば flip 総和の偶奇に関して同値。
+      ep.push(pid); eo.push(o);
+    }
+    return { ep, eo };
+  }
+
+  // ---- 検証 ----
+  function validate2(state) {
+    const c = countCheck(2, state);
+    if (c.bad.length) return { error: '各色がちょうど 4 枚ずつ必要です。' };
+    const sc = deriveScheme(2, state);
+    if (sc.error) return sc;
+    const st = relabel(state, sc.map);
+    const po = cornerPermOri(2, st);
+    if (po.error) return po;
+    if (new Set(po.cp).size !== 8) return { error: '同じコーナーが 2 つあります。' };
+    if (po.co.reduce((a, b) => a + b, 0) % 3 !== 0) return { error: 'コーナーのねじれが合いません（どれか 1 つのコーナーの色の向きが違います）。' };
+    return { state: st, map: sc.map };
+  }
+
+  function validate3(state) {
+    const c = countCheck(3, state);
+    if (c.bad.length) return { error: '各色がちょうど 9 枚ずつ必要です。' };
+    const sc = schemeFromCenters(state);
+    if (sc.error) return sc;
+    const st = relabel(state, sc.map);
+    const po = cornerPermOri(3, st);
+    if (po.error) return po;
+    if (new Set(po.cp).size !== 8) return { error: '同じコーナーが 2 つあります。' };
+    if (po.co.reduce((a, b) => a + b, 0) % 3 !== 0) return { error: 'コーナーのねじれが合いません（どれか 1 つのコーナーの色の向きが違います）。' };
+    const eo = edgePermOri3(st);
+    if (eo.error) return eo;
+    if (new Set(eo.ep).size !== 12) return { error: '同じエッジが 2 つあります。' };
+    if (eo.eo.reduce((a, b) => a + b, 0) % 2 !== 0) return { error: 'エッジの向きが合いません（どれか 1 つのエッジが裏返っています）。' };
+    if (permParity(po.cp) !== permParity(eo.ep)) return { error: 'ピースの入れ替わりの偶奇が合いません（2 つのピースだけが入れ替わった状態は作れません）。' };
+    return { state: st, map: sc.map };
+  }
+
+  // 4×4 のウィング(エッジピース)識別
+  function wingIdentity(g, e, cols) {
+    // cols = [faces[0] 側の色, faces[1] 側の色]
+    const a = cols[0], b = cols[1];
+    if (a === b) return -1;
+    const lo = Math.min(a, b), hi = Math.max(a, b);
+    const pairId = lo * 6 + hi;
+    // 色の小さい方を基準にしたキラリティ
+    const chir = (a < b) ? e.chir : -e.chir;
+    return pairId * 2 + (chir > 0 ? 1 : 0);
+  }
+
+  function validate4(state) {
+    const c = countCheck(4, state);
+    if (c.bad.length) return { error: '各色がちょうど 16 枚ずつ必要です。' };
+    const sc = deriveScheme(4, state);
+    if (sc.error) return sc;
+    const st = relabel(state, sc.map);
+    const po = cornerPermOri(4, st);
+    if (po.error) return po;
+    if (new Set(po.cp).size !== 8) return { error: '同じコーナーが 2 つあります。' };
+    if (po.co.reduce((a, b) => a + b, 0) % 3 !== 0) return { error: 'コーナーのねじれが合いません（どれか 1 つのコーナーの色の向きが違います）。' };
+    const g = CM.geometry(4);
+    const ids = new Set();
+    for (const e of g.pieces.edges) {
+      const cols = e.facelets.map(i => st[i]);
+      if (OPP[cols[0]] === cols[1] || cols[0] === cols[1]) return { error: FACES[e.faces[0]] + FACES[e.faces[1]] + ' の位置のエッジの色 (' + cols.map(x => FACES[x]).join('') + ') は実在しない組み合わせです。' };
+      const id = wingIdentity(g, e, cols);
+      if (ids.has(id)) return { error: '同じエッジピース (' + cols.map(x => FACES[x]).join('') + ') が 2 つあります。エッジの色の向きを確認してください。' };
+      ids.add(id);
+    }
+    if (ids.size !== 24) return { error: 'エッジピースの組み合わせが合いません。' };
+    const cc = new Array(6).fill(0);
+    for (const i of g.pieces.centers) cc[st[i]]++;
+    if (cc.some(v => v !== 4)) return { error: 'センターの各色は 4 枚ずつ必要です。' };
+    return { state: st, map: sc.map };
+  }
+
+  function validate(N, state) {
+    if (N === 2) return validate2(state);
+    if (N === 3) return validate3(state);
+    if (N === 4) return validate4(state);
+    return { error: '未対応のサイズです。' };
+  }
+
+  const Analysis = { deriveScheme, schemeFromCenters, relabel, countCheck, cornerPermOri, edgePermOri3, permParity, wingIdentity, validate, OPP };
+  if (typeof module !== 'undefined' && module.exports) module.exports = Analysis;
+  else root.Analysis = Analysis;
+})(typeof self !== 'undefined' ? self : globalThis);
+
+</script>
+<script>
+/*
+ * render3d.js - Canvas 2D だけで描く N×N キューブの 3D 表示とアニメーション
+ *   依存ライブラリなし。ペインターズアルゴリズム (奥から順に四角形を描く)。
+ */
+(function (root) {
+  'use strict';
+  const CM = root.CubeModel;
+
+  const DEFAULT_PALETTE = ['#f4f4f0', '#d8232a', '#1aa34a', '#f2c200', '#ef7a1a', '#1f5fd6']; // U R F D L B (白 赤 緑 黄 橙 青)
+
+  function mat3Mul(a, b) {
+    const r = new Array(9);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+      r[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j];
+    }
+    return r;
+  }
+  function mat3Apply(m, v) {
+    return [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
+  }
+  function rotX(a) { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, c, -s, 0, s, c]; }
+  function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return [c, 0, s, 0, 1, 0, -s, 0, c]; }
+  function rotAxis(axis, a) { // axis: 単位ベクトル
+    const c = Math.cos(a), s = Math.sin(a), t = 1 - c, [x, y, z] = axis;
+    return [t * x * x + c, t * x * y - s * z, t * x * z + s * y,
+      t * x * y + s * z, t * y * y + c, t * y * z - s * x,
+      t * x * z - s * y, t * y * z + s * x, t * z * z + c];
+  }
+  const IDENT = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+
+  function Renderer(canvas, N, opts) {
+    opts = opts || {};
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.N = N;
+    this.g = CM.geometry(N);
+    this.palette = (opts.palette || DEFAULT_PALETTE).slice();
+    this.state = CM.solvedState(N);
+    this.labelsAreColors = false; // true のとき state の値は palette のインデックス (面番号ではなく色ラベル)
+    this.unknownColor = '#8b8f98';
+    this.baseRot = opts.baseRot || mat3Mul(rotX(0.42), rotY(-0.6)); // 少し上から右斜め
+    this.userRot = IDENT;
+    this.anim = null;      // {move, angle(目標), t0, dur, cb}
+    this.faceLabels = opts.faceLabels || false;
+    this.dimExcept = -1;   // この面以外を暗くする (-1 で無効)
+    this.highlightLayer = null;
+    this.showUnknownAsGray = true;
+    this._raf = null;
+    this.interactive = opts.interactive !== false;
+    if (this.interactive) this._bindPointer();
+    this.render();
+  }
+
+  Renderer.prototype.setState = function (state) { this.state = state; this.render(); };
+  Renderer.prototype.setPalette = function (p) { this.palette = p.slice(); this.render(); };
+  Renderer.prototype.setBaseRot = function (m) { this.baseRot = m; this.userRot = IDENT; this.render(); };
+  Renderer.prototype.resetView = function () { this.userRot = IDENT; this.render(); };
+
+  // 面 f が正面, 面 up が上に見える向き
+  Renderer.frontView = function (f, up, tilt) {
+    const nz = CM.NORMALS[f], ny = CM.NORMALS[up];
+    const nx = CM.cross(ny, nz);
+    let m = [nx[0], nx[1], nx[2], ny[0], ny[1], ny[2], nz[0], nz[1], nz[2]];
+    if (tilt) m = mat3Mul(mat3Mul(rotX(0.3), rotY(-0.38)), m);
+    return m;
+  };
+  Renderer.rotX = rotX; Renderer.rotY = rotY; Renderer.mat3Mul = mat3Mul; Renderer.DEFAULT_PALETTE = DEFAULT_PALETTE;
+
+  Renderer.prototype._bindPointer = function () {
+    const c = this.canvas;
+    let drag = null;
+    const self = this;
+    c.style.touchAction = 'none';
+    c.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; c.setPointerCapture(e.pointerId); });
+    c.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      drag = { x: e.clientX, y: e.clientY };
+      self.userRot = mat3Mul(mat3Mul(rotY(dx * 0.01), rotX(dy * 0.01)), self.userRot);
+      self.render();
+    });
+    const end = () => { drag = null; };
+    c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+    c.addEventListener('dblclick', () => self.resetView());
+  };
+
+  // 手のアニメーション開始。完了後に state を更新して cb()
+  Renderer.prototype.animateMove = function (move, durationMs, cb) {
+    if (this.anim) this.finishAnim();
+    const amount = move.amount === 3 ? -1 : move.amount; // 時計回り回数 (負なら反時計)
+    this.anim = { move, amount, t0: performance.now(), dur: Math.max(16, durationMs), cb };
+    this._tick();
+  };
+  Renderer.prototype.finishAnim = function () {
+    const a = this.anim; if (!a) return;
+    this.anim = null;
+    this.state = CM.applyPerm(this.state, CM.movePerm(this.N, a.move));
+    if (this._raf) { cancelAnimationFrame(this._raf); this._raf = null; }
+    this.render();
+    if (a.cb) a.cb();
+  };
+  Renderer.prototype._tick = function () {
+    const self = this;
+    this._raf = requestAnimationFrame(function () {
+      self._raf = null;
+      if (!self.anim) return;
+      const a = self.anim;
+      const t = Math.min(1, (performance.now() - a.t0) / a.dur);
+      a.progress = t;
+      self.render();
+      if (t >= 1) self.finishAnim(); else self._tick();
+    });
+  };
+
+  function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+
+  Renderer.prototype.colorOf = function (v) {
+    if (v === undefined || v === null || v < 0 || v > 5) return this.unknownColor;
+    return this.palette[v];
+  };
+
+  Renderer.prototype.render = function () {
+    const ctx = this.ctx, cv = this.canvas;
+    const dpr = root.devicePixelRatio || 1;
+    const cssW = cv.clientWidth || cv.width, cssH = cv.clientHeight || cv.height;
+    if (cv.width !== Math.round(cssW * dpr) || cv.height !== Math.round(cssH * dpr)) {
+      cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
+    }
+    const W = cv.width, H = cv.height;
+    ctx.clearRect(0, 0, W, H);
+    const N = this.N, g = this.g;
+    const rot = mat3Mul(this.userRot, this.baseRot);
+    // アニメーション中の層
+    let animAxis = null, animAngle = 0, movingCoord = null;
+    if (this.anim) {
+      const mv = this.anim.move;
+      const n = CM.NORMALS[mv.face];
+      animAxis = n;
+      // 面の法線方向から見て時計回り = 法線まわりに負の回転
+      animAngle = -ease(this.anim.progress || 0) * (Math.PI / 2) * this.anim.amount;
+      const axisIdx = n[0] !== 0 ? 0 : (n[1] !== 0 ? 1 : 2);
+      const sign = n[axisIdx];
+      movingCoord = { axisIdx, coords: new Set(mv.layers.map(d => sign * ((N - 1) - 2 * d))) };
+    }
+    const animRot = animAxis ? rotAxis(animAxis, animAngle) : null;
+    const scale = Math.min(W, H) / (N * 2 + 2.6) ;
+    const camDist = N * 2 * 3.2;
+    const cx = W / 2, cy = H / 2;
+
+    const quads = [];
+    const M = N - 1;
+    // 各キュービーの 6 面 (黒) + 外側ステッカー
+    const cubies = new Map();
+    for (let i = 0; i < g.count; i++) {
+      const k = g.pos[i].join(',');
+      if (!cubies.has(k)) cubies.set(k, { pos: g.pos[i], facelets: [] });
+      cubies.get(k).facelets.push(i);
+    }
+    const project = (v) => {
+      const z = camDist - v[2];
+      const f = camDist / z;
+      return [cx + v[0] * scale * f, cy - v[1] * scale * f, v[2]];
+    };
+    const transform = (v, moving) => {
+      let p = v;
+      if (moving && animRot) p = mat3Apply(animRot, p);
+      return mat3Apply(rot, p);
+    };
+    for (const cb of cubies.values()) {
+      const p = cb.pos;
+      const moving = movingCoord && movingCoord.coords.has(p[movingCoord.axisIdx]);
+      // 6 面
+      for (let f = 0; f < 6; f++) {
+        const n = CM.NORMALS[f];
+        // 外側ステッカーがあるか
+        const fl = cb.facelets.find(i => g.face[i] === f);
+        // 法線に垂直な 2 軸
+        const u = [n[1], n[2], n[0]], v = CM.cross(n, u);
+        const center = [p[0] + n[0], p[1] + n[1], p[2] + n[2]];
+        const corners = [];
+        for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          corners.push(transform([center[0] + su * u[0] + sv * v[0], center[1] + su * u[1] + sv * v[1], center[2] + su * u[2] + sv * v[2]], moving));
+        }
+        const tn = transform(n, moving);
+        // 視線方向 (おおまかに +z が手前)
+        const cen = transform(center, moving);
+        const viewDir = [cen[0], cen[1], cen[2] - camDist];
+        if (CM.dot(tn, viewDir) >= 0) continue; // 裏向き
+        const depth = cen[2];
+        let color = null;
+        if (fl !== undefined) {
+          const val = this.state[fl];
+          color = this.colorOf(val);
+          if (this.dimExcept >= 0 && g.face[fl] !== this.dimExcept) color = dim(color);
+        }
+        quads.push({ depth, corners: corners.map(project), color, stickerInset: 0.84, fl, isInner: fl === undefined });
+      }
+    }
+    quads.sort((a, b) => a.depth - b.depth);
+    for (const q of quads) {
+      // 黒い本体
+      ctx.beginPath();
+      ctx.moveTo(q.corners[0][0], q.corners[0][1]);
+      for (let i = 1; i < 4; i++) ctx.lineTo(q.corners[i][0], q.corners[i][1]);
+      ctx.closePath();
+      ctx.fillStyle = q.isInner ? '#2a2a2e' : '#111114';
+      ctx.fill();
+      if (q.color) {
+        // 内側に少し小さいステッカー
+        const c = q.corners;
+        const mx = (c[0][0] + c[1][0] + c[2][0] + c[3][0]) / 4, my = (c[0][1] + c[1][1] + c[2][1] + c[3][1]) / 4;
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+          const x = mx + (c[i][0] - mx) * q.stickerInset, y = my + (c[i][1] - my) * q.stickerInset;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = q.color;
+        ctx.fill();
+        if (this.faceLabels && q.fl !== undefined) {
+          // 中央付近のステッカーに面の文字
+          const f = g.face[q.fl];
+          const r = g.row[q.fl], cc = g.col[q.fl];
+          const mid = (N - 1) / 2;
+          if (Math.abs(r - mid) <= 0.5 && Math.abs(cc - mid) <= 0.5 && (N % 2 === 1 || (r === Math.floor(mid) && cc === Math.floor(mid)))) {
+            ctx.fillStyle = 'rgba(0,0,0,0.55)';
+            ctx.font = 'bold ' + Math.round(scale * 0.9) + 'px system-ui, sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(CM.FACES[f], mx, my);
+          }
+        }
+      }
+    }
+  };
+
+  function dim(hex) {
+    const c = hex.replace('#', '');
+    const n = parseInt(c.length === 3 ? c.split('').map(x => x + x).join('') : c, 16);
+    const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    return `rgb(${Math.round(r * 0.35)},${Math.round(g * 0.35)},${Math.round(b * 0.35)})`;
+  }
+
+  root.Renderer = Renderer;
+})(typeof self !== 'undefined' ? self : globalThis);
+
+</script>
+<script>
+/*
+ * camera.js - カメラ映像 / 写真からステッカーの色を読み取る
+ */
+(function (root) {
+  'use strict';
+
+  // ---- 色空間 ----
+  function srgbToLinear(c) { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+  function rgbToLab(rgb) {
+    const r = srgbToLinear(rgb[0]), g = srgbToLinear(rgb[1]), b = srgbToLinear(rgb[2]);
+    let x = (r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047;
+    let y = (r * 0.2126 + g * 0.7152 + b * 0.0722) / 1.0;
+    let z = (r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883;
+    const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+    x = f(x); y = f(y); z = f(z);
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+  }
+  function labDist(a, b) {
+    // 明度の差は少し弱める (照明ムラに強くする)
+    const dl = (a[0] - b[0]) * 0.6, da = a[1] - b[1], db = a[2] - b[2];
+    return Math.sqrt(dl * dl + da * da + db * db);
+  }
+  function hexToRgb(hex) {
+    const c = hex.replace('#', '');
+    const n = parseInt(c.length === 3 ? c.split('').map(x => x + x).join('') : c, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function rgbToHex(rgb) { return '#' + rgb.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join(''); }
+
+  // ---- 画像からグリッドをサンプリング ----
+  // ctx: 描画済みの canvas context, square: {x,y,size} (canvas 座標), N: 分割数
+  function sampleGrid(ctx, square, N) {
+    const out = [];
+    const cell = square.size / N;
+    const r = cell * 0.22; // 中央 44% を平均
+    for (let row = 0; row < N; row++) {
+      for (let col = 0; col < N; col++) {
+        const cxp = square.x + (col + 0.5) * cell, cyp = square.y + (row + 0.5) * cell;
+        const x0 = Math.max(0, Math.round(cxp - r)), y0 = Math.max(0, Math.round(cyp - r));
+        const w = Math.max(1, Math.round(2 * r)), h = Math.max(1, Math.round(2 * r));
+        const data = ctx.getImageData(x0, y0, w, h).data;
+        // 中央値に近い色を取る (ハイライトや影の影響を減らす): 各チャンネルの中央値
+        const rs = [], gs = [], bs = [];
+        for (let i = 0; i < data.length; i += 4) { rs.push(data[i]); gs.push(data[i + 1]); bs.push(data[i + 2]); }
+        rs.sort((a, b) => a - b); gs.sort((a, b) => a - b); bs.sort((a, b) => a - b);
+        const m = Math.floor(rs.length / 2);
+        out.push([rs[m], gs[m], bs[m]]);
+      }
+    }
+    return out;
+  }
+
+  // ---- 分類 ----
+  // samples: [[r,g,b],...]  (6 面 × N² 枚, 面の順 U R F D L B)
+  // palette: 6 色の hex (ラベル 0..5 の見本色)
+  // mode: 'centers' (3×3: 各面中央をその面の代表色にする) / 'cluster'
+  function classify(samples, N, palette, mode) {
+    const labs = samples.map(rgbToLab);
+    const K = 6, per = N * N;
+    let centers;
+    if (mode === 'centers' && N % 2 === 1) {
+      centers = [];
+      const mid = Math.floor(N / 2) * N + Math.floor(N / 2);
+      for (let f = 0; f < 6; f++) centers.push(labs[f * per + mid].slice());
+    } else {
+      // k-means++ 風の初期化 → k-means
+      centers = kmeansInit(labs, K);
+    }
+    let assign = new Array(labs.length).fill(0);
+    for (let iter = 0; iter < 12; iter++) {
+      // 割り当て
+      for (let i = 0; i < labs.length; i++) {
+        let best = 0, bd = Infinity;
+        for (let k = 0; k < K; k++) { const d = labDist(labs[i], centers[k]); if (d < bd) { bd = d; best = k; } }
+        assign[i] = best;
+      }
+      if (mode === 'centers') break; // 3×3 は中央色固定
+      // 更新
+      const sum = Array.from({ length: K }, () => [0, 0, 0, 0]);
+      for (let i = 0; i < labs.length; i++) { const s = sum[assign[i]]; s[0] += labs[i][0]; s[1] += labs[i][1]; s[2] += labs[i][2]; s[3]++; }
+      let moved = 0;
+      for (let k = 0; k < K; k++) if (sum[k][3] > 0) {
+        const nc = [sum[k][0] / sum[k][3], sum[k][1] / sum[k][3], sum[k][2] / sum[k][3]];
+        if (labDist(nc, centers[k]) > 0.01) moved++;
+        centers[k] = nc;
+      }
+      if (!moved) break;
+    }
+    // 枚数を N² ずつに均す
+    assign = balance(labs, centers, assign, per);
+    // クラスタ → パレットのラベル対応 (3×3 の centers モードでは k = 面番号 なのでそのまま)
+    let labelOfCluster;
+    if (mode === 'centers' && N % 2 === 1) {
+      labelOfCluster = [0, 1, 2, 3, 4, 5];
+    } else {
+      labelOfCluster = matchToPalette(centers, palette);
+    }
+    const labels = assign.map(k => labelOfCluster[k]);
+    // 各ラベルの実測の代表色 (再スキャン時の参照用)
+    const measured = new Array(6);
+    for (let k = 0; k < K; k++) {
+      const l = labelOfCluster[k];
+      measured[l] = labToRgbApprox(centers[k]);
+    }
+    return { labels, measured, confidence: confidences(labs, centers, assign) };
+  }
+
+  function kmeansInit(labs, K) {
+    // 最初は最も明るく彩度の低いもの (白)、以降は最遠点
+    let first = 0, bestScore = -Infinity;
+    for (let i = 0; i < labs.length; i++) { const s = labs[i][0] - Math.hypot(labs[i][1], labs[i][2]); if (s > bestScore) { bestScore = s; first = i; } }
+    const centers = [labs[first].slice()];
+    while (centers.length < K) {
+      let far = 0, fd = -1;
+      for (let i = 0; i < labs.length; i++) {
+        let d = Infinity;
+        for (const c of centers) d = Math.min(d, labDist(labs[i], c));
+        if (d > fd) { fd = d; far = i; }
+      }
+      centers.push(labs[far].slice());
+    }
+    return centers;
+  }
+
+  function balance(labs, centers, assign, per) {
+    const K = centers.length;
+    assign = assign.slice();
+    const count = new Array(K).fill(0);
+    for (const a of assign) count[a]++;
+    for (let guard = 0; guard < 500; guard++) {
+      const over = count.findIndex(c => c > per);
+      if (over < 0) break;
+      // over クラスタの要素のうち、不足クラスタへ移す追加コストが最小のもの
+      let bi = -1, bk = -1, bcost = Infinity;
+      for (let i = 0; i < labs.length; i++) {
+        if (assign[i] !== over) continue;
+        const cur = labDist(labs[i], centers[over]);
+        for (let k = 0; k < K; k++) {
+          if (count[k] >= per) continue;
+          const c = labDist(labs[i], centers[k]) - cur;
+          if (c < bcost) { bcost = c; bi = i; bk = k; }
+        }
+      }
+      if (bi < 0) break;
+      assign[bi] = bk; count[over]--; count[bk]++;
+    }
+    return assign;
+  }
+
+  function matchToPalette(centers, palette) {
+    const pl = palette.map(h => rgbToLab(hexToRgb(h)));
+    // 6! = 720 通りを総当たり
+    const perms = [];
+    (function rec(cur, used) {
+      if (cur.length === 6) { perms.push(cur.slice()); return; }
+      for (let i = 0; i < 6; i++) if (!used[i]) { used[i] = true; cur.push(i); rec(cur, used); cur.pop(); used[i] = false; }
+    })([], []);
+    let best = null, bd = Infinity;
+    for (const p of perms) {
+      let d = 0;
+      for (let k = 0; k < 6; k++) d += labDist(centers[k], pl[p[k]]);
+      if (d < bd) { bd = d; best = p; }
+    }
+    return best;
+  }
+
+  function labToRgbApprox(lab) {
+    const [L, a, b] = lab;
+    let y = (L + 16) / 116, x = a / 500 + y, z = y - b / 200;
+    const finv = t => t > 0.2069 ? t * t * t : (t - 16 / 116) / 7.787;
+    x = finv(x) * 0.95047; y = finv(y); z = finv(z) * 1.08883;
+    let r = x * 3.2406 + y * -1.5372 + z * -0.4986;
+    let g = x * -0.9689 + y * 1.8758 + z * 0.0415;
+    let bb = x * 0.0557 + y * -0.2040 + z * 1.0570;
+    const gam = c => { c = Math.max(0, Math.min(1, c)); return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055; };
+    return rgbToHex([gam(r) * 255, gam(g) * 255, gam(bb) * 255]);
+  }
+
+  function confidences(labs, centers, assign) {
+    return labs.map((l, i) => {
+      const d0 = labDist(l, centers[assign[i]]);
+      let d1 = Infinity;
+      for (let k = 0; k < centers.length; k++) if (k !== assign[i]) d1 = Math.min(d1, labDist(l, centers[k]));
+      return d1 <= 0 ? 0 : Math.max(0, Math.min(1, (d1 - d0) / d1));
+    });
+  }
+
+  // 1 面分のライブプレビュー用: パレット(または実測色)に最も近いラベル
+  function nearestLabels(samples, refHex) {
+    const refs = refHex.map(h => rgbToLab(hexToRgb(h)));
+    return samples.map(s => {
+      const l = rgbToLab(s);
+      let best = 0, bd = Infinity;
+      refs.forEach((r, k) => { const d = labDist(l, r); if (d < bd) { bd = d; best = k; } });
+      return best;
+    });
+  }
+
+  // ---- カメラ制御 ----
+  function CameraFeed(video) {
+    this.video = video; this.stream = null;
+  }
+  CameraFeed.available = function () { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); };
+  CameraFeed.prototype.start = async function () {
+    if (this.stream) return true;
+    const constraints = { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false };
+    this.stream = await navigator.mediaDevices.getUserMedia(constraints);
+    this.video.srcObject = this.stream;
+    this.video.setAttribute('playsinline', '');
+    await this.video.play();
+    return true;
+  };
+  CameraFeed.prototype.stop = function () {
+    if (this.stream) { for (const t of this.stream.getTracks()) t.stop(); this.stream = null; }
+    this.video.srcObject = null;
+  };
+
+  root.ColorScan = { rgbToLab, labDist, hexToRgb, rgbToHex, sampleGrid, classify, nearestLabels, CameraFeed };
+})(typeof self !== 'undefined' ? self : globalThis);
+
+</script>
+<script>
+/* app.js - 画面の制御 (ホーム → スキャン → 確認 → 解法) */
+(function () {
+  'use strict';
+  const CM = window.CubeModel, CS = window.ColorScan, Analysis = window.Analysis;
+  const $ = id => document.getElementById(id);
+
+  const FACE_JA = ['上面(U)', '右面(R)', '正面(F)', '下面(D)', '左面(L)', '後面(B)'];
+  const FACE_SHORT = ['上', '右', '正面', '下', '左', '後'];
+  const COLOR_NAMES = ['白', '赤', '緑', '黄', '橙', '青'];
+  const SCAN_ORDER = [2, 1, 5, 4, 0, 3];
+  const UP_FOR = { 2: 0, 1: 0, 5: 0, 4: 0, 0: 5, 3: 2 };
+  const HINTS = {
+    2: '<strong>① 正面</strong><br>揃えたいキューブのどれか 1 面をカメラに向けます。この面を「正面(F)」、上を向いている面を「上面(U)」と呼びます。<br>以後、持ち方を変えずに進めます。',
+    1: '<strong>② 右面</strong><br>上面はそのまま、キューブを<strong>左へ 90°</strong> 回して、右側にあった面をカメラに向けます。',
+    5: '<strong>③ 後面</strong><br>さらに<strong>左へ 90°</strong> 回します（最初の正面の裏側）。',
+    4: '<strong>④ 左面</strong><br>さらに<strong>左へ 90°</strong> 回します。',
+    0: '<strong>⑤ 上面</strong><br>最初の正面(F)を手前に戻してから、キューブを<strong>手前に倒し</strong>、上面をカメラに向けます。画面の上側に後面(B)が来ます。',
+    3: '<strong>⑥ 下面</strong><br>正面(F)を手前に戻してから、キューブを<strong>奥へ倒し</strong>、下面をカメラに向けます。画面の上側に正面(F)が来ます。',
+  };
+
+  const DEFAULT_PALETTE = ['#f4f4f0', '#d8232a', '#1aa34a', '#f2c200', '#ef7a1a', '#1f5fd6'];
+
+  const app = {
+    N: 3, view: 'home',
+    scans: {},      // face → labels[]
+    samples: {},    // face → rgb[]
+    faceIdx: 0,
+    palette: DEFAULT_PALETTE.slice(),
+    measured: null, // 読み取りから推定した 6 色 (hex)
+    selectedColor: 0,
+    solution: null,
+    worker: null, workerReady: {}, pending: null,
+    mode: 'none',   // live | photo | none
+    squareFrac: 0.62, squareOffset: { x: 0, y: 0 },
+    photoImage: null,
+  };
+
+  // ---- 保存/復元 ----
+  function savePrefs() {
+    try { localStorage.setItem('cubeguide.palette', JSON.stringify(app.palette)); } catch (e) { /* ignore */ }
+  }
+  function loadPrefs() {
+    try { const p = JSON.parse(localStorage.getItem('cubeguide.palette') || 'null'); if (Array.isArray(p) && p.length === 6) app.palette = p; } catch (e) { /* ignore */ }
+  }
+
+  // ---- 共通 UI ----
+  function showView(name) {
+    for (const v of document.querySelectorAll('.view')) v.classList.add('hidden');
+    $('view-' + name).classList.remove('hidden');
+    app.view = name;
+    $('topbar-title').textContent = { home: 'キューブ解法ガイド', scan: app.N + '×' + app.N + ' の読み取り', review: '読み取り結果', solve: app.N + '×' + app.N + ' の解法', settings: '設定' }[name];
+    if (name !== 'scan') stopCamera();
+    window.scrollTo(0, 0);
+  }
+  let toastTimer = null;
+  function toast(msg, ms) {
+    const t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), ms || 2600);
+  }
+  function colorOfLabel(l) { return (l >= 0 && l <= 5) ? app.palette[l] : '#8b8f98'; }
+
+  // ---- Worker ----
+  function getWorker() {
+    if (app.worker) return app.worker;
+    let w;
+    if (window.__WORKER_SRC__) {
+      const blob = new Blob([window.__WORKER_SRC__], { type: 'text/javascript' });
+      w = new Worker(URL.createObjectURL(blob));
+    } else {
+      w = new Worker('js/worker.js');
+    }
+    w.onmessage = ev => {
+      const m = ev.data;
+      if (m.cmd === 'ready') { app.workerReady[m.N] = true; }
+      else if (m.cmd === 'progress') { if (app.view === 'solve' && !app.solution) $('now-desc').textContent = '準備中（' + m.stage + '）…'; }
+      else if (m.cmd === 'solved') { if (app.pending && app.pending.id === m.id) { const cb = app.pending.cb; app.pending = null; cb(m); } }
+    };
+    w.onerror = e => { toast('計算中にエラーが発生しました: ' + (e.message || '')); if (app.pending) { const cb = app.pending.cb; app.pending = null; cb({ error: e.message || 'worker error' }); } };
+    app.worker = w;
+    return w;
+  }
+  function prepareSolver(N) { getWorker().postMessage({ cmd: 'init', N }); }
+
+  // ---- ホーム ----
+  function initHome() {
+    for (const card of document.querySelectorAll('.card')) {
+      const N = +card.dataset.n;
+      const cv = card.querySelector('canvas');
+      new window.Renderer(cv, N, { interactive: false, palette: app.palette });
+      card.addEventListener('click', () => { app.N = N; prepareSolver(N); startScan(); });
+    }
+    $('btn-demo').addEventListener('click', () => {
+      const N = app.N || 3;
+      loadDemo(N);
+    });
+  }
+  function loadDemo(N) {
+    app.N = N; prepareSolver(N);
+    const st = CM.applyMoves(N, CM.solvedState(N), CM.randomScramble(N, 30));
+    app.scans = {}; app.samples = {}; app.measured = null;
+    for (let f = 0; f < 6; f++) app.scans[f] = Array.from(st.subarray(f * N * N, (f + 1) * N * N));
+    showReview();
+  }
+
+  // ---- スキャン ----
+  const video = $('video'), overlay = $('overlay'), photoCanvas = $('photo-canvas');
+  const work = document.createElement('canvas');
+  let feed = null, previewTimer = null, hintR = null;
+
+  function startScan() {
+    app.scans = {}; app.samples = {}; app.measured = null; app.faceIdx = 0; app.photoImage = null; app.squareOffset = { x: 0, y: 0 };
+    showView('scan');
+    buildNet($('net-scan'), false);
+    if (!hintR || hintR.N !== app.N) { hintR = new window.Renderer($('hint-canvas'), app.N, { interactive: false, faceLabels: true, palette: app.palette }); }
+    hintR.setPalette(app.palette);
+    updateScanUI();
+    startCamera();
+  }
+  function currentFace() { return SCAN_ORDER[app.faceIdx]; }
+  function allScanned() { return SCAN_ORDER.every(f => app.scans[f]); }
+
+  async function startCamera() {
+    if (!CS.CameraFeed.available()) { setPhotoMode('この環境ではカメラ映像を直接使えません。「写真を撮る / 選ぶ」で各面の写真を読み込んでください。'); return; }
+    try {
+      feed = feed || new CS.CameraFeed(video);
+      await feed.start();
+      app.mode = 'live';
+      video.classList.remove('hidden'); photoCanvas.classList.add('hidden'); $('camera-msg').classList.add('hidden');
+      startPreview();
+    } catch (e) {
+      setPhotoMode('カメラを起動できませんでした（' + (e && e.name ? e.name : 'エラー') + '）。「写真を撮る / 選ぶ」で各面の写真を読み込んでください。');
+    }
+  }
+  function stopCamera() {
+    if (feed) feed.stop();
+    if (previewTimer) { clearInterval(previewTimer); previewTimer = null; }
+  }
+  function setPhotoMode(msg) {
+    app.mode = app.photoImage ? 'photo' : 'none';
+    video.classList.add('hidden');
+    if (msg) { $('camera-msg').textContent = msg; $('camera-msg').classList.remove('hidden'); }
+    startPreview();
+  }
+
+  // 現在の映像/写真のソース
+  function source() {
+    if (app.mode === 'live' && video.videoWidth) return { el: video, w: video.videoWidth, h: video.videoHeight };
+    if (app.photoImage) return { el: app.photoImage, w: app.photoImage.width, h: app.photoImage.height };
+    return null;
+  }
+  function squareIn(src) {
+    const size = Math.min(src.w, src.h) * app.squareFrac;
+    return { x: (src.w - size) / 2 + app.squareOffset.x, y: (src.h - size) / 2 + app.squareOffset.y, size };
+  }
+  // 表示上のソース矩形 (object-fit: contain)
+  function displayRect(src) {
+    const box = $('camera-box').getBoundingClientRect();
+    const scale = Math.min(box.width / src.w, box.height / src.h);
+    const w = src.w * scale, h = src.h * scale;
+    return { x: (box.width - w) / 2, y: (box.height - h) / 2, scale, boxW: box.width, boxH: box.height };
+  }
+  function drawSourceToWork(src) {
+    work.width = src.w; work.height = src.h;
+    const ctx = work.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(src.el, 0, 0, src.w, src.h);
+    return ctx;
+  }
+  function startPreview() {
+    if (previewTimer) clearInterval(previewTimer);
+    previewTimer = setInterval(drawOverlay, 120);
+    drawOverlay();
+  }
+  function drawOverlay() {
+    const src = source();
+    const dpr = window.devicePixelRatio || 1;
+    const box = $('camera-box').getBoundingClientRect();
+    if (overlay.width !== Math.round(box.width * dpr) || overlay.height !== Math.round(box.height * dpr)) { overlay.width = Math.round(box.width * dpr); overlay.height = Math.round(box.height * dpr); }
+    const ctx = overlay.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, box.width, box.height);
+    if (!src) return;
+    const N = app.N;
+    const sq = squareIn(src), dr = displayRect(src);
+    const X = dr.x + sq.x * dr.scale, Y = dr.y + sq.y * dr.scale, S = sq.size * dr.scale;
+    // サンプリング (ライブ: フレームを取り込む, 写真: photoCanvas から)
+    let labels = null;
+    try {
+      const wctx = app.mode === 'live' ? drawSourceToWork(src) : photoCanvas.getContext('2d', { willReadFrequently: true });
+      const samples = CS.sampleGrid(wctx, sq, N);
+      labels = CS.nearestLabels(samples, app.measured || app.palette);
+      app.lastSamples = samples;
+    } catch (e) { /* クロスオリジン等 */ }
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2;
+    ctx.strokeRect(X, Y, S, S);
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1;
+    const cell = S / N;
+    for (let i = 1; i < N; i++) { ctx.beginPath(); ctx.moveTo(X + i * cell, Y); ctx.lineTo(X + i * cell, Y + S); ctx.moveTo(X, Y + i * cell); ctx.lineTo(X + S, Y + i * cell); ctx.stroke(); }
+    if (labels) {
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+        const l = labels[r * N + c];
+        ctx.fillStyle = colorOfLabel(l);
+        ctx.beginPath(); ctx.arc(X + (c + 0.5) * cell, Y + (r + 0.5) * cell, Math.max(5, cell * 0.16), 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.stroke();
+      }
+    }
+    // 上側の目印
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+    const f = currentFace();
+    ctx.fillText('↑ ' + FACE_SHORT[UP_FOR[f]] + '面側', X + S / 2, Y - 6);
+  }
+
+  // 枠のドラッグ
+  (function bindOverlayDrag() {
+    let drag = null;
+    overlay.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; overlay.setPointerCapture(e.pointerId); });
+    overlay.addEventListener('pointermove', e => {
+      if (!drag) return; const src = source(); if (!src) return;
+      const dr = displayRect(src);
+      app.squareOffset.x += (e.clientX - drag.x) / dr.scale; app.squareOffset.y += (e.clientY - drag.y) / dr.scale;
+      drag = { x: e.clientX, y: e.clientY };
+      drawOverlay();
+    });
+    const end = () => { drag = null; };
+    overlay.addEventListener('pointerup', end); overlay.addEventListener('pointercancel', end);
+    $('square-size').addEventListener('input', e => { app.squareFrac = e.target.value / 100; drawOverlay(); });
+  })();
+
+  $('file-input').addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      // 大きすぎる写真は縮小
+      const maxSide = 1280;
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+      photoCanvas.width = Math.round(img.width * scale); photoCanvas.height = Math.round(img.height * scale);
+      photoCanvas.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, photoCanvas.width, photoCanvas.height);
+      app.photoImage = { el: photoCanvas, width: photoCanvas.width, height: photoCanvas.height };
+      app.squareOffset = { x: 0, y: 0 };
+      if (feed) feed.stop();
+      app.mode = 'photo';
+      video.classList.add('hidden'); photoCanvas.classList.remove('hidden'); $('camera-msg').classList.add('hidden');
+      URL.revokeObjectURL(url);
+      startPreview();
+      toast('枠を面に合わせて「この面を読み取る」を押してください');
+    };
+    img.onerror = () => toast('画像を読み込めませんでした');
+    img.src = url;
+    e.target.value = '';
+  });
+
+  $('btn-capture').addEventListener('click', () => {
+    const src = source();
+    if (!src) { toast('カメラ映像か写真が必要です'); return; }
+    const N = app.N;
+    const wctx = app.mode === 'live' ? drawSourceToWork(src) : photoCanvas.getContext('2d', { willReadFrequently: true });
+    const samples = CS.sampleGrid(wctx, squareIn(src), N);
+    const f = currentFace();
+    app.samples[f] = samples;
+    app.scans[f] = CS.nearestLabels(samples, app.measured || app.palette);
+    // 次の面へ
+    const next = SCAN_ORDER.findIndex(ff => !app.scans[ff]);
+    if (next >= 0) app.faceIdx = next;
+    if (app.mode === 'photo') { // 写真モードでは次の写真を促す
+      app.photoImage = null; photoCanvas.classList.add('hidden'); app.mode = 'none';
+      if (CS.CameraFeed.available() && feed) startCamera(); else $('camera-msg').classList.remove('hidden');
+    }
+    updateScanUI();
+    if (allScanned()) finishScan();
+  });
+  $('btn-redo-face').addEventListener('click', () => {
+    const f = currentFace();
+    delete app.scans[f]; delete app.samples[f];
+    updateScanUI();
+  });
+  $('btn-manual').addEventListener('click', () => {
+    // 未読み取りの面は 1 色で埋めて確認画面へ
+    const N = app.N;
+    for (const f of SCAN_ORDER) if (!app.scans[f]) app.scans[f] = new Array(N * N).fill(f);
+    showReview();
+  });
+  $('btn-to-review').addEventListener('click', () => finishScan());
+
+  function finishScan() {
+    const N = app.N;
+    const faces = [0, 1, 2, 3, 4, 5];
+    if (faces.every(f => app.samples[f] && app.samples[f].length === N * N)) {
+      const all = []; for (const f of faces) all.push(...app.samples[f]);
+      const res = CS.classify(all, N, app.palette, N === 3 ? 'centers' : 'cluster');
+      for (const f of faces) app.scans[f] = res.labels.slice(f * N * N, (f + 1) * N * N);
+      app.measured = res.measured;
+      app.confidence = res.confidence;
+    }
+    showReview();
+  }
+
+  function updateScanUI() {
+    const f = currentFace();
+    const steps = $('face-steps'); steps.innerHTML = '';
+    SCAN_ORDER.forEach((ff, i) => {
+      const s = document.createElement('span'); s.className = 'step' + (app.scans[ff] ? ' done' : '') + (i === app.faceIdx ? ' current' : '');
+      s.textContent = (i + 1) + ' ' + FACE_JA[ff];
+      s.addEventListener('click', () => { app.faceIdx = i; updateScanUI(); });
+      steps.appendChild(s);
+    });
+    $('hint-text').innerHTML = HINTS[f];
+    // ヒント用 3D: 読み取った面は色付き、他はグレー
+    const N = app.N; const st = new Uint8Array(6 * N * N).fill(255);
+    for (const ff in app.scans) for (let i = 0; i < N * N; i++) st[ff * N * N + i] = app.scans[ff][i];
+    hintR.setBaseRot(window.Renderer.frontView(f, UP_FOR[f], true));
+    hintR.dimExcept = f;
+    hintR.setState(st);
+    fillNet($('net-scan'), app.scans, false);
+    $('btn-to-review').classList.toggle('hidden', !allScanned());
+    drawOverlay();
+  }
+
+  // ---- 展開図 ----
+  function buildNet(container, editable) {
+    const N = app.N;
+    container.innerHTML = '';
+    for (let f = 0; f < 6; f++) {
+      const face = document.createElement('div'); face.className = 'face'; face.dataset.f = f;
+      face.style.gridTemplateColumns = `repeat(${N}, 1fr)`;
+      const lab = document.createElement('span'); lab.className = 'face-label'; lab.textContent = CM.FACES[f]; face.appendChild(lab);
+      for (let i = 0; i < N * N; i++) {
+        const b = document.createElement(editable ? 'button' : 'div'); b.className = 'sticker'; b.dataset.f = f; b.dataset.i = i;
+        if (editable) {
+          b.type = 'button'; b.setAttribute('aria-label', FACE_JA[f] + ' ' + (i + 1));
+          b.addEventListener('click', () => {
+            const cur = app.scans[f][i];
+            app.scans[f][i] = app.selectedColor >= 0 ? app.selectedColor : (cur + 1) % 6;
+            if (app.confidence) app.confidence[f * N * N + i] = 1;
+            fillNet(container, app.scans, true); updateCounts();
+          });
+        }
+        face.appendChild(b);
+      }
+      container.appendChild(face);
+    }
+  }
+  function fillNet(container, scans, editable) {
+    const N = app.N;
+    for (const b of container.querySelectorAll('.sticker')) {
+      const f = +b.dataset.f, i = +b.dataset.i;
+      const l = scans[f] ? scans[f][i] : -1;
+      b.style.background = colorOfLabel(l);
+      b.classList.toggle('low', !!(editable && app.confidence && app.confidence[f * N * N + i] < 0.25));
+    }
+  }
+
+  // ---- 確認 ----
+  function showReview() {
+    showView('review');
+    buildNet($('net-review'), true);
+    fillNet($('net-review'), app.scans, true);
+    const pal = $('palette'); pal.innerHTML = '';
+    for (let l = 0; l < 6; l++) {
+      const c = document.createElement('button'); c.type = 'button'; c.className = 'chip' + (l === app.selectedColor ? ' selected' : ''); c.style.background = app.palette[l];
+      c.setAttribute('aria-label', COLOR_NAMES[l]);
+      const s = document.createElement('span'); s.textContent = COLOR_NAMES[l]; c.appendChild(s);
+      c.addEventListener('click', () => { app.selectedColor = l; for (const x of pal.children) x.classList.remove('selected'); c.classList.add('selected'); });
+      pal.appendChild(c);
+    }
+    updateCounts();
+  }
+  function labelsFlat() {
+    const N = app.N; const out = new Uint8Array(6 * N * N);
+    for (let f = 0; f < 6; f++) for (let i = 0; i < N * N; i++) out[f * N * N + i] = app.scans[f] ? app.scans[f][i] : 0;
+    return out;
+  }
+  function updateCounts() {
+    const N = app.N; const flat = labelsFlat();
+    const cnt = new Array(6).fill(0); for (const v of flat) cnt[v]++;
+    const el = $('counts'); el.innerHTML = '';
+    for (let l = 0; l < 6; l++) {
+      const s = document.createElement('span'); s.className = 'c' + (cnt[l] !== N * N ? ' bad' : '');
+      s.innerHTML = `<i style="background:${app.palette[l]}"></i>${COLOR_NAMES[l]} ${cnt[l]}/${N * N}`;
+      el.appendChild(s);
+    }
+    const v = Analysis.validate(N, flat);
+    const msg = $('review-msg');
+    if (v.error) { msg.textContent = v.error; msg.classList.remove('ok'); }
+    else { msg.textContent = '読み取り結果は正しい状態です。'; msg.classList.add('ok'); }
+  }
+  $('btn-back-scan').addEventListener('click', () => { showView('scan'); updateScanUI(); startCamera(); });
+  $('btn-solve').addEventListener('click', () => {
+    const N = app.N; const flat = labelsFlat();
+    const v = Analysis.validate(N, flat);
+    if (v.error) { toast(v.error, 4000); return; }
+    requestSolve(flat);
+  });
+
+  // ---- 解法 ----
+  let solveR = null;
+  const player = { moves: [], index: 0, playing: false, baseState: null, timer: null };
+
+  function requestSolve(flat) {
+    showView('solve');
+    app.solution = null;
+    $('now-move').textContent = '…'; $('now-desc').textContent = '計算中…（4×4 は初回のみ数秒かかります）';
+    $('phases').innerHTML = '';
+    const id = Date.now() + Math.random();
+    app.pending = { id, cb: m => {
+      if (m.error) { $('now-desc').textContent = 'エラー: ' + m.error; toast(m.error, 5000); return; }
+      setupPlayer(m);
+    } };
+    getWorker().postMessage({ cmd: 'solve', id, N: app.N, labels: Array.from(flat) });
+  }
+
+  function setupPlayer(m) {
+    const N = app.N;
+    app.solution = m;
+    // 表示用: 面番号 → 色ラベル
+    const base = new Uint8Array(m.state.map(f => m.faceToLabel[f]));
+    player.baseState = base; player.moves = []; player.index = 0; player.playing = false;
+    for (const p of m.phases) for (const mv of p.moves) player.moves.push(mv);
+    if (!solveR || solveR.N !== N) solveR = new window.Renderer($('solve-canvas'), N, { palette: app.palette });
+    solveR.setPalette(app.palette);
+    solveR.setState(base);
+    // フェーズ一覧
+    const ph = $('phases'); ph.innerHTML = '';
+    let idx = 0;
+    m.phases.forEach(p => {
+      const d = document.createElement('div'); d.className = 'phase'; d.dataset.start = idx;
+      const h = document.createElement('h4'); h.innerHTML = `${p.label}<span>${p.moves.length} 手</span>`; d.appendChild(h);
+      const mvs = document.createElement('div'); mvs.className = 'moves';
+      p.moves.forEach(mv => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'mv'; b.dataset.i = idx; b.textContent = CM.moveName(mv);
+        const i = idx; b.addEventListener('click', () => { jumpTo(i); });
+        mvs.appendChild(b); idx++;
+      });
+      d.appendChild(mvs); ph.appendChild(d);
+    });
+    if (player.moves.length === 0) { $('now-move').textContent = '✓'; $('now-desc').textContent = 'すでに揃っています。'; }
+    updatePlayerUI();
+  }
+
+  function stateAt(i) { return CM.applyMoves(app.N, player.baseState, player.moves.slice(0, i)); }
+  function jumpTo(i) {
+    pause();
+    solveR.finishAnim();
+    player.index = Math.max(0, Math.min(player.moves.length, i));
+    solveR.setState(stateAt(player.index));
+    updatePlayerUI();
+  }
+  function moveDuration() { const s = +$('speed').value; return 1300 - s * 110; }
+  function stepForward(cb) {
+    if (player.index >= player.moves.length) { pause(); return; }
+    const mv = player.moves[player.index];
+    solveR.animateMove(mv, moveDuration(), () => { player.index++; updatePlayerUI(); if (cb) cb(); });
+    updatePlayerUI(mv);
+  }
+  function stepBack() {
+    if (player.index <= 0) return;
+    pause();
+    const mv = player.moves[player.index - 1];
+    const inv = { face: mv.face, layers: mv.layers, amount: (4 - mv.amount) % 4 };
+    solveR.animateMove(inv, moveDuration() * 0.7, () => { player.index--; updatePlayerUI(); });
+  }
+  function play() {
+    if (player.index >= player.moves.length) jumpTo(0);
+    player.playing = true; $('btn-play').textContent = '⏸';
+    const loop = () => {
+      if (!player.playing) return;
+      if (player.index >= player.moves.length) { pause(); return; }
+      stepForward(() => { if (player.playing) player.timer = setTimeout(loop, Math.max(120, moveDuration() * 0.35)); });
+    };
+    loop();
+  }
+  function pause() { player.playing = false; clearTimeout(player.timer); $('btn-play').textContent = '▶'; }
+
+  function describeMove(mv) {
+    const face = FACE_JA[mv.face];
+    const L = mv.layers;
+    let what;
+    if (L.length === 1 && L[0] === 0) what = face + 'を';
+    else if (L.length === 1) what = face + 'から ' + (L[0] + 1) + ' 層目だけを';
+    else what = face + '側の ' + L.length + ' 層を';
+    const how = mv.amount === 1 ? 'その面から見て時計回りに 90°' : mv.amount === 2 ? '180°' : 'その面から見て反時計回りに 90°';
+    return what + how;
+  }
+  function updatePlayerUI(animatingMove) {
+    const total = player.moves.length;
+    const i = player.index;
+    $('progress-text').textContent = Math.min(i + (animatingMove ? 1 : 0), total) + ' / ' + total;
+    $('progress-bar').style.width = (total ? (i / total) * 100 : 100) + '%';
+    const cur = animatingMove || player.moves[i];
+    if (cur) { $('now-move').textContent = CM.moveName(cur); $('now-desc').textContent = describeMove(cur) + (animatingMove ? '' : '（次の手）'); }
+    else if (total) { $('now-move').textContent = '✓'; $('now-desc').textContent = '完成です！'; }
+    const showIdx = animatingMove ? i : i; // 現在ハイライトする手
+    let curEl = null;
+    for (const b of document.querySelectorAll('#phases .mv')) {
+      const k = +b.dataset.i;
+      b.classList.toggle('done', k < i);
+      b.classList.toggle('current', k === showIdx && k < total);
+      if (k === showIdx) curEl = b;
+    }
+    for (const p of document.querySelectorAll('#phases .phase')) {
+      const start = +p.dataset.start, count = p.querySelectorAll('.mv').length;
+      p.classList.toggle('current', showIdx >= start && showIdx < start + count);
+    }
+    if (curEl && curEl.scrollIntoView) { try { curEl.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* ignore */ } }
+    $('btn-prev').disabled = i <= 0; $('btn-first').disabled = i <= 0;
+    $('btn-next').disabled = i >= total; $('btn-last').disabled = i >= total;
+  }
+  $('btn-play').addEventListener('click', () => { if (player.playing) pause(); else play(); });
+  $('btn-next').addEventListener('click', () => { pause(); stepForward(); });
+  $('btn-prev').addEventListener('click', () => stepBack());
+  $('btn-first').addEventListener('click', () => jumpTo(0));
+  $('btn-last').addEventListener('click', () => jumpTo(player.moves.length));
+  $('btn-restart').addEventListener('click', () => jumpTo(0));
+  $('btn-another').addEventListener('click', () => { pause(); showView('home'); });
+  $('speed').addEventListener('input', () => { /* 次の手から反映 */ });
+
+  // ---- 設定 ----
+  function showSettings() {
+    showView('settings');
+    const box = $('palette-edit'); box.innerHTML = '';
+    for (let l = 0; l < 6; l++) {
+      const lab = document.createElement('label');
+      lab.innerHTML = `<input type="color" id="pal-${l}" value="${app.palette[l]}"> <span>${COLOR_NAMES[l]}</span>`;
+      lab.querySelector('input').addEventListener('input', e => { app.palette[l] = e.target.value; savePrefs(); });
+      box.appendChild(lab);
+    }
+  }
+  $('btn-settings').addEventListener('click', showSettings);
+  $('btn-settings-close').addEventListener('click', () => { showView('home'); initHomeCanvases(); });
+  $('btn-palette-reset').addEventListener('click', () => { app.palette = DEFAULT_PALETTE.slice(); savePrefs(); showSettings(); });
+  $('btn-home').addEventListener('click', () => { pause(); showView('home'); });
+  function initHomeCanvases() { for (const card of document.querySelectorAll('.card')) { new window.Renderer(card.querySelector('canvas'), +card.dataset.n, { interactive: false, palette: app.palette }); } }
+
+  // ---- 起動 ----
+  function boot(saved) {
+    loadPrefs();
+    if (saved && saved.palette) app.palette = saved.palette;
+    initHome();
+    if (saved && saved.N && saved.scans && Object.keys(saved.scans).length === 6) {
+      app.N = saved.N; app.scans = saved.scans; prepareSolver(app.N); showReview();
+    } else showView('home');
+    if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.__WORKER_SRC__) {
+      navigator.serviceWorker.register('sw.js').catch(() => { /* 対応していない環境 */ });
+    }
+    window.addEventListener('resize', () => { if (solveR) solveR.render(); if (hintR) hintR.render(); });
+  }
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(() => ({ N: app.N, scans: allScanned() ? app.scans : null, palette: app.palette }));
+  if (hot && hot.ready) hot.ready(d => boot(d || {})); else boot({});
+})();
+
+</script>
+</body>
+</html>
