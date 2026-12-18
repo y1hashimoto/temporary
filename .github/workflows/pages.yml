@@ -2,7 +2,8 @@
 name: Deploy cube-solver to GitHub Pages
 on:
   push:
-    branches: [claude/exciting-hawking-28nn3q]
+    # 開発ブランチと既定ブランチ (PR マージ後) のどちらからでも配信する
+    branches: [claude/exciting-hawking-28nn3q, claude/charming-hopper-jtj66m]
     paths: ['cube-solver/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
