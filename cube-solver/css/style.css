@@ -77,6 +77,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
 .face-steps { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .step { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 0.85rem; background: var(--surface); color: var(--ink-soft); }
 .step.done { background: var(--good); color: #fff; border-color: var(--good); }
+.step.seg { cursor: pointer; font: inherit; font-size: 0.9rem; padding: 6px 14px; }
 .step.current { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
 .hint { display: flex; gap: 12px; align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; }
 #hint-canvas { width: 150px; height: 150px; flex: none; }
