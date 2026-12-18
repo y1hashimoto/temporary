@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>キューブ解法ガイド</title>
+<meta name="claude:search" content="2×2・3×3・4×4のルービックキューブを揃える手順を案内するアプリ。カメラや写真から6面の色を読み取り（手入力も可）、解法を計算して、3Dアニメーションで1手ずつ再生する。ルービックキューブソルバー、キューブ解法アプリ。">
+<meta name="theme-color" content="#1c2230">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="iconbtn" id="btn-home" title="ホーム" aria-label="ホーム">⌂</button>
+  <div class="topbar-title" id="topbar-title">キューブ解法ガイド</div>
+  <button class="iconbtn" id="btn-settings" title="設定" aria-label="設定">⚙</button>
+</header>
+
+<main id="main">
+  <!-- ホーム -->
+  <section id="view-home" class="view">
+    <h1>どのキューブを揃えますか？</h1>
+    <p class="lead">カメラまたは写真で 6 面の色を読み取ると、揃えるまでの手順を 3D アニメーションで 1 手ずつ案内します。</p>
+    <div class="cards">
+      <button class="card" data-n="2"><canvas class="card-canvas" width="160" height="160"></canvas><span class="card-title">2×2</span><span class="card-sub">最短手順（11 手以内）</span></button>
+      <button class="card" data-n="3"><canvas class="card-canvas" width="160" height="160"></canvas><span class="card-title">3×3</span><span class="card-sub">2 段階法（約 20 手）</span></button>
+      <button class="card" data-n="4"><canvas class="card-canvas" width="160" height="160"></canvas><span class="card-title">4×4</span><span class="card-sub">センター → エッジ → 3×3 として仕上げ</span></button>
+    </div>
+    <details class="help">
+      <summary>使い方</summary>
+      <ol>
+        <li>サイズを選び、画面の案内に従って 6 面を順にカメラに向けます（持ち方を変えないのがコツです）。</li>
+        <li>読み取り結果を確認し、違う色があればタップして直します。</li>
+        <li>「解法を計算」を押すと手順が表示され、3D アニメーションで 1 手ずつ再生できます。</li>
+      </ol>
+      <p class="note">記法: R=右面 L=左面 U=上面 D=下面 F=正面 B=後面。文字だけなら「その面を正面から見て時計回りに 90°」、「2」は 180°、「'」は反時計回り。4×4 では「Rw」が右の 2 層、「2R」が右から 2 層目だけを回します。</p>
+    </details>
+    <p class="note small"><button class="linkbtn" id="btn-demo">サンプル（ランダムな状態）で試す</button></p>
+  </section>
+
+  <!-- スキャン -->
+  <section id="view-scan" class="view hidden">
+    <div class="scan-grid">
+      <div class="scan-left">
+        <div class="camera-box" id="camera-box">
+          <video id="video" playsinline muted></video>
+          <canvas id="photo-canvas" class="hidden"></canvas>
+          <canvas id="overlay"></canvas>
+          <div class="camera-msg hidden" id="camera-msg"></div>
+        </div>
+        <div class="btnrow">
+          <button class="btn primary" id="btn-capture">この面を読み取る</button>
+          <label class="btn" for="file-input">写真を撮る / 選ぶ</label>
+          <input type="file" id="file-input" accept="image/*" capture="environment" class="hidden">
+          <button class="btn" id="btn-manual">手入力にする</button>
+        </div>
+        <div class="btnrow">
+          <label class="range-label" for="square-size">枠の大きさ <input type="range" id="square-size" min="30" max="100" value="62"></label>
+          <button class="btn ghost" id="btn-redo-face">この面をやり直す</button>
+          <button class="btn ghost hidden" id="btn-switch-cam">カメラ切替</button>
+        </div>
+      </div>
+      <div class="scan-right">
+        <div class="face-steps" id="face-steps"></div>
+        <div class="hint">
+          <canvas id="hint-canvas" width="220" height="220"></canvas>
+          <div class="hint-text" id="hint-text"></div>
+        </div>
+        <div class="net small" id="net-scan"></div>
+        <div class="btnrow">
+          <button class="btn primary hidden" id="btn-to-review">読み取り結果を確認</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 確認・修正 -->
+  <section id="view-review" class="view hidden">
+    <h2>読み取り結果の確認</h2>
+    <p class="lead">違う色のマスはタップして直せます。下の色を選んでからマスをタップすると、その色になります。</p>
+    <div class="review-grid">
+      <div class="net" id="net-review"></div>
+      <div class="review-side">
+        <div class="palette" id="palette"></div>
+        <div class="counts" id="counts"></div>
+        <div class="msg" id="review-msg"></div>
+        <div class="btnrow">
+          <button class="btn primary" id="btn-solve">解法を計算</button>
+          <button class="btn" id="btn-back-scan">スキャンに戻る</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 解法 -->
+  <section id="view-solve" class="view hidden">
+    <div class="solve-grid">
+      <div class="solve-left">
+        <canvas id="solve-canvas"></canvas>
+        <div class="now">
+          <div class="now-move" id="now-move">—</div>
+          <div class="now-desc" id="now-desc">計算中…</div>
+        </div>
+        <div class="controls">
+          <button class="btn" id="btn-first" title="最初へ">⏮</button>
+          <button class="btn" id="btn-prev" title="1 手戻る">◀</button>
+          <button class="btn primary big" id="btn-play" title="再生">▶</button>
+          <button class="btn" id="btn-next" title="1 手進む">▶|</button>
+          <button class="btn" id="btn-last" title="最後へ">⏭</button>
+        </div>
+        <div class="progress"><div class="bar" id="progress-bar"></div></div>
+        <div class="btnrow space">
+          <span id="progress-text" class="mono">0 / 0</span>
+          <label class="range-label" for="speed">速さ <input type="range" id="speed" min="1" max="10" value="5"></label>
+        </div>
+      </div>
+      <div class="solve-right">
+        <div class="phases" id="phases"></div>
+        <div class="btnrow">
+          <button class="btn" id="btn-restart">最初からやり直す</button>
+          <button class="btn ghost" id="btn-another">別のキューブ</button>
+        </div>
+        <p class="note">キューブの持ち方は、読み取り時の「正面(F)」が手前、「上面(U)」が上のままにしてください。画面の 3D 表示はドラッグで回せます（ダブルタップで戻る）。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section id="view-settings" class="view hidden">
+    <h2>設定</h2>
+    <h3>色の見本</h3>
+    <p class="lead">読み取りの基準になる 6 色です。お使いのキューブの色に近づけると認識が安定します。</p>
+    <div class="palette-edit" id="palette-edit"></div>
+    <div class="btnrow">
+      <button class="btn" id="btn-palette-reset">初期値に戻す</button>
+      <button class="btn primary" id="btn-settings-close">閉じる</button>
+    </div>
+    <h3>ライセンス</h3>
+    <p class="note">3×3 の解法計算に cube.js (MIT License, Petri Lehtinen / Ludovic Fernandez) を使用しています。</p>
+  </section>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="js/cubemodel.js"></script>
+<script src="js/analysis.js"></script>
+<script src="js/render3d.js"></script>
+<script src="js/camera.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
