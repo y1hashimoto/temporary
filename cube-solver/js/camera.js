@@ -201,14 +201,23 @@
     this.video = video; this.stream = null;
   }
   CameraFeed.available = function () { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); };
-  CameraFeed.prototype.start = async function () {
-    if (this.stream) return true;
-    const constraints = { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false };
-    this.stream = await navigator.mediaDevices.getUserMedia(constraints);
+  CameraFeed.prototype.start = async function (deviceId) {
+    if (this.stream && !deviceId) return true;
+    this.stop();
+    const video = deviceId ? { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
+      : { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } };
+    this.stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+    this.deviceId = deviceId || (this.stream.getVideoTracks()[0].getSettings().deviceId || null);
     this.video.srcObject = this.stream;
     this.video.setAttribute('playsinline', '');
     await this.video.play();
     return true;
+  };
+  // 利用できるカメラ一覧 (権限取得後に呼ぶとラベルも得られる)
+  CameraFeed.listCameras = async function () {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
+    const devs = await navigator.mediaDevices.enumerateDevices();
+    return devs.filter(d => d.kind === 'videoinput');
   };
   CameraFeed.prototype.stop = function () {
     if (this.stream) { for (const t of this.stream.getTracks()) t.stop(); this.stream = null; }

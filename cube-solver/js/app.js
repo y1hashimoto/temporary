@@ -123,10 +123,13 @@
     if (!CS.CameraFeed.available()) { setPhotoMode('この環境ではカメラ映像を直接使えません。「写真を撮る / 選ぶ」で各面の写真を読み込んでください。'); return; }
     try {
       feed = feed || new CS.CameraFeed(video);
-      await feed.start();
+      await feed.start(app.cameraId);
+      app.cameraId = feed.deviceId;
       app.mode = 'live';
       video.classList.remove('hidden'); photoCanvas.classList.add('hidden'); $('camera-msg').classList.add('hidden');
       startPreview();
+      try { app.cameras = await CS.CameraFeed.listCameras(); } catch (e) { app.cameras = []; }
+      $('btn-switch-cam').classList.toggle('hidden', !(app.cameras && app.cameras.length > 1));
     } catch (e) {
       setPhotoMode('カメラを起動できませんでした（' + (e && e.name ? e.name : 'エラー') + '）。「写真を撮る / 選ぶ」で各面の写真を読み込んでください。');
     }
@@ -264,7 +267,7 @@
     if (next >= 0) app.faceIdx = next;
     if (app.mode === 'photo') { // 写真モードでは次の写真を促す
       app.photoImage = null; photoCanvas.classList.add('hidden'); app.mode = 'none';
-      if (CS.CameraFeed.available() && feed) startCamera(); else $('camera-msg').classList.remove('hidden');
+      if (CS.CameraFeed.available() && feed) { feed.stop(); startCamera(); } else $('camera-msg').classList.remove('hidden');
     }
     updateScanUI();
     if (allScanned()) finishScan();
@@ -281,6 +284,14 @@
     showReview();
   });
   $('btn-to-review').addEventListener('click', () => finishScan());
+  $('btn-switch-cam').addEventListener('click', async () => {
+    if (!app.cameras || app.cameras.length < 2) return;
+    const idx = app.cameras.findIndex(c => c.deviceId === app.cameraId);
+    app.cameraId = app.cameras[(idx + 1) % app.cameras.length].deviceId;
+    try { await feed.start(app.cameraId); app.mode = 'live'; video.classList.remove('hidden'); photoCanvas.classList.add('hidden'); }
+    catch (e) { toast('カメラを切り替えられませんでした'); }
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && app.view === 'scan' && app.mode === 'live') startCamera(); });
 
   function finishScan() {
     const N = app.N;

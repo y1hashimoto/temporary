@@ -12,9 +12,16 @@ Android のタブレット・スマホの Chrome で開き、「ホーム画面�
 3. 読み取り結果（展開図）を確認し、違うマスはタップして直す。実在しない状態なら理由が表示されます。
 4. 「解法を計算」→ 3D アニメーションで再生。1 手ずつ進める／戻る、速さ調整、手順一覧のタップでジャンプができます。
 
-## ホスティング
+## ホスティング（ライブカメラを使うには）
 
-- `index.html` と `css/`, `js/`, `vendor/` をそのまま静的ホスティング（GitHub Pages など、**HTTPS 必須**）に置けばライブカメラが使えます。
+ブラウザのカメラ機能は HTTPS のページでしか動きません。GitHub Pages で公開する手順:
+
+1. GitHub のリポジトリページで **Settings → Pages** を開く。
+2. **Source** を「Deploy from a branch」、**Branch** をこのアプリが入っているブランチ（例: `claude/exciting-hawking-28nn3q`、PR をマージ後はマージ先のブランチ）、フォルダを `/ (root)` にして **Save**。
+3. 1〜2 分後に `https://<ユーザー名>.github.io/<リポジトリ名>/cube-solver/` で開けます（例: https://y1hashimoto.github.io/temporary/cube-solver/ ）。
+4. Android の Chrome で開き、メニューの「ホーム画面に追加」でアプリとして使えます（オフラインでも起動します）。
+
+- `index.html` と `css/`, `js/`, `vendor/` をそのまま他の静的ホスティング（**HTTPS 必須**）に置いても動きます。
 - 単一ファイル版が必要な場合は `python3 build.py` で `dist/index.html` を生成します（Worker も埋め込み済み）。
 
 ## 解法アルゴリズム
