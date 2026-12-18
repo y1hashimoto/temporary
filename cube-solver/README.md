@@ -16,10 +16,10 @@ Android のタブレット・スマホの Chrome で開き、「ホーム画面�
 
 ブラウザのカメラ機能は HTTPS のページでしか動きません。GitHub Pages で公開する手順:
 
-1. GitHub のリポジトリページで **Settings → Pages** を開く。
-2. **Source** を「Deploy from a branch」、**Branch** をこのアプリが入っているブランチ（例: `claude/exciting-hawking-28nn3q`、PR をマージ後はマージ先のブランチ）、フォルダを `/ (root)` にして **Save**。
-3. 1〜2 分後に `https://<ユーザー名>.github.io/<リポジトリ名>/cube-solver/` で開けます（例: https://y1hashimoto.github.io/temporary/cube-solver/ ）。
-4. Android の Chrome で開き、メニューの「ホーム画面に追加」でアプリとして使えます（オフラインでも起動します）。
+1. GitHub のリポジトリページで **Settings → Pages** を開き、**Source** を「**GitHub Actions**」にする（初回のみ。これで Pages サイトが作成されます）。
+2. `.github/workflows/pages.yml` が `cube-solver/` の変更をプッシュするたびに自動で配信します。初回は Actions タブから「Deploy cube-solver to GitHub Pages」を **Run workflow** で実行するか、失敗したジョブを再実行してください。
+3. 1〜2 分後に `https://<ユーザー名>.github.io/<リポジトリ名>/` で開けます（例: https://y1hashimoto.github.io/temporary/ ）。配信されるのは `cube-solver/` の中身だけです。
+4. Android の Chrome で開き、メニューの「ホーム画面に追加」でアプリとして使えます（一度開けばオフラインでも起動します）。
 
 - `index.html` と `css/`, `js/`, `vendor/` をそのまま他の静的ホスティング（**HTTPS 必須**）に置いても動きます。
 - 単一ファイル版が必要な場合は `python3 build.py` で `dist/index.html` を生成します（Worker も埋め込み済み）。
