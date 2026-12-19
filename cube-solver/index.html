@@ -131,10 +131,20 @@
   <section id="view-settings" class="view hidden">
     <h2>設定</h2>
     <h3>色の見本</h3>
-    <p class="lead">読み取りの基準になる 6 色です。お使いのキューブの色に近づけると認識が安定します。</p>
+    <p class="lead">読み取りの基準になる 6 色です。キューブごとに登録できます。<strong>揃った状態のキューブをカメラで撮って登録</strong>すると、お使いのカメラと照明に合った色になり、オレンジと赤、黄色と緑などの取り違えが大きく減ります。</p>
+    <div class="btnrow" id="settings-size">
+      <button type="button" class="step seg" data-n="2">2×2</button>
+      <button type="button" class="step seg" data-n="3">3×3</button>
+      <button type="button" class="step seg" data-n="4">4×4</button>
+    </div>
+    <p class="note" id="calib-status"></p>
+    <div class="btnrow">
+      <button class="btn primary" id="btn-calibrate">📷 揃ったキューブを撮って色見本を登録</button>
+    </div>
+    <p class="note small">手で微調整することもできます。</p>
     <div class="palette-edit" id="palette-edit"></div>
     <div class="btnrow">
-      <button class="btn" id="btn-palette-reset">初期値に戻す</button>
+      <button class="btn" id="btn-palette-reset">このサイズを初期値に戻す</button>
       <button class="btn primary" id="btn-settings-close">閉じる</button>
     </div>
     <h3>ライセンス</h3>

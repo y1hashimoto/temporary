@@ -25,7 +25,10 @@
     scans: {},      // face → labels[]
     samples: {},    // face → rgb[]
     faceIdx: 0,
-    palette: DEFAULT_PALETTE.slice(),
+    palettes: { 2: DEFAULT_PALETTE.slice(), 3: DEFAULT_PALETTE.slice(), 4: DEFAULT_PALETTE.slice() },
+    calibrated: { 2: false, 3: false, 4: false },
+    calibrating: false,
+    settingsN: 3,
     measured: null, // 読み取りから推定した 6 色 (hex)
     selectedColor: 0,
     solution: null,
@@ -37,11 +40,23 @@
 
   // ---- 保存/復元 ----
   function savePrefs() {
-    try { localStorage.setItem('cubeguide.palette', JSON.stringify(app.palette)); } catch (e) { /* ignore */ }
+    try {
+      localStorage.setItem('cubeguide.palettes', JSON.stringify(app.palettes));
+      localStorage.setItem('cubeguide.calibrated', JSON.stringify(app.calibrated));
+    } catch (e) { /* ignore */ }
   }
   function loadPrefs() {
-    try { const p = JSON.parse(localStorage.getItem('cubeguide.palette') || 'null'); if (Array.isArray(p) && p.length === 6) app.palette = p; } catch (e) { /* ignore */ }
+    try {
+      const old = JSON.parse(localStorage.getItem('cubeguide.palette') || 'null'); // 旧形式 (全サイズ共通)
+      if (Array.isArray(old) && old.length === 6) for (const n of [2, 3, 4]) app.palettes[n] = old.slice();
+      const ps = JSON.parse(localStorage.getItem('cubeguide.palettes') || 'null');
+      if (ps) for (const n of [2, 3, 4]) if (Array.isArray(ps[n]) && ps[n].length === 6) app.palettes[n] = ps[n];
+      const cal = JSON.parse(localStorage.getItem('cubeguide.calibrated') || 'null');
+      if (cal) for (const n of [2, 3, 4]) app.calibrated[n] = !!cal[n];
+    } catch (e) { /* ignore */ }
   }
+  // 今選んでいるキューブの見本色
+  Object.defineProperty(app, 'palette', { get() { return app.palettes[app.N] || DEFAULT_PALETTE; }, set(v) { app.palettes[app.N] = v; } });
 
   // ---- 共通 UI ----
   function showView(name) {
@@ -86,8 +101,8 @@
     for (const card of document.querySelectorAll('.card')) {
       const N = +card.dataset.n;
       const cv = card.querySelector('canvas');
-      new window.Renderer(cv, N, { interactive: false, palette: app.palette });
-      card.addEventListener('click', () => { app.N = N; prepareSolver(N); startScan(); });
+      new window.Renderer(cv, N, { interactive: false, palette: app.palettes[N] });
+      card.addEventListener('click', () => { app.N = N; prepareSolver(N); startScan(false); });
     }
     $('btn-demo').addEventListener('click', () => {
       const N = app.N || 3;
@@ -107,9 +122,13 @@
   const work = document.createElement('canvas');
   let feed = null, previewTimer = null, hintR = null;
 
-  function startScan() {
+  const CALIB_HINT = '<strong>色見本の登録</strong><br><strong>揃った状態</strong>のキューブの 6 面を、1 面ずつ枠に合わせて読み取ります。持ち方は自由です（1 面が 1 色ならどの順でも構いません）。<br>普段使う場所の明るさで、影や反射が入らないように撮ってください。';
+  function startScan(calibrating) {
+    app.calibrating = !!calibrating;
     app.scans = {}; app.samples = {}; app.measured = null; app.faceIdx = 0; app.photoImage = null; app.squareOffset = { x: 0, y: 0 };
     showView('scan');
+    $('btn-manual').classList.toggle('hidden', app.calibrating);
+    $('btn-to-review').textContent = app.calibrating ? '色見本を登録する' : '読み取り結果を確認';
     buildNet($('net-scan'), false);
     if (!hintR || hintR.N !== app.N) { hintR = new window.Renderer($('hint-canvas'), app.N, { interactive: false, faceLabels: true, palette: app.palette }); }
     hintR.setPalette(app.palette);
@@ -261,7 +280,7 @@
     const samples = CS.sampleGrid(wctx, squareIn(src), N);
     const f = currentFace();
     app.samples[f] = samples;
-    app.scans[f] = CS.nearestLabels(samples, app.measured || app.palette);
+    app.scans[f] = app.calibrating ? new Array(N * N).fill(f) : CS.nearestLabels(samples, app.measured || app.palette);
     // 次の面へ
     const next = SCAN_ORDER.findIndex(ff => !app.scans[ff]);
     if (next >= 0) app.faceIdx = next;
@@ -296,9 +315,21 @@
   function finishScan() {
     const N = app.N;
     const faces = [0, 1, 2, 3, 4, 5];
+    if (app.calibrating) {
+      if (!faces.every(f => app.samples[f] && app.samples[f].length === N * N)) { toast('6 面すべてを読み取ってください'); return; }
+      app.palettes[N] = CS.calibrate(faces.map(f => app.samples[f]), DEFAULT_PALETTE);
+      app.calibrated[N] = true;
+      app.calibrating = false;
+      savePrefs();
+      if (feed) feed.stop();
+      toast(`${N}×${N} の色見本を登録しました`);
+      app.settingsN = N;
+      showSettings();
+      return;
+    }
     if (faces.every(f => app.samples[f] && app.samples[f].length === N * N)) {
       const all = []; for (const f of faces) all.push(...app.samples[f]);
-      const res = CS.classify(all, N, app.palette, N === 3 ? 'centers' : 'cluster');
+      const res = CS.classify(all, N, app.palette, { calibrated: !!app.calibrated[N] });
       for (const f of faces) app.scans[f] = res.labels.slice(f * N * N, (f + 1) * N * N);
       app.measured = res.measured;
       app.confidence = res.confidence;
@@ -315,7 +346,7 @@
       s.addEventListener('click', () => { app.faceIdx = i; updateScanUI(); });
       steps.appendChild(s);
     });
-    $('hint-text').innerHTML = HINTS[f];
+    $('hint-text').innerHTML = app.calibrating ? CALIB_HINT : HINTS[f];
     // ヒント用 3D: 読み取った面は色付き、他はグレー
     const N = app.N; const st = new Uint8Array(6 * N * N).fill(255);
     for (const ff in app.scans) for (let i = 0; i < N * N; i++) st[ff * N * N + i] = app.scans[ff][i];
@@ -528,24 +559,35 @@
   // ---- 設定 ----
   function showSettings() {
     showView('settings');
+    app.calibrating = false;
+    const n = app.settingsN;
+    for (const b of document.querySelectorAll('#settings-size .seg')) b.classList.toggle('current', +b.dataset.n === n);
+    $('calib-status').textContent = app.calibrated[n]
+      ? `${n}×${n}: カメラで登録した色見本を使っています。`
+      : `${n}×${n}: 初期値の色見本を使っています。認識がうまくいかない場合は、揃った状態のキューブをカメラで撮って登録してください。`;
     const box = $('palette-edit'); box.innerHTML = '';
     for (let l = 0; l < 6; l++) {
       const lab = document.createElement('label');
-      lab.innerHTML = `<input type="color" id="pal-${l}" value="${app.palette[l]}"> <span>${COLOR_NAMES[l]}</span>`;
-      lab.querySelector('input').addEventListener('input', e => { app.palette[l] = e.target.value; savePrefs(); });
+      lab.innerHTML = `<input type="color" id="pal-${l}" value="${app.palettes[n][l]}"> <span>${COLOR_NAMES[l]}</span>`;
+      lab.querySelector('input').addEventListener('input', e => { app.palettes[n][l] = e.target.value; savePrefs(); });
       box.appendChild(lab);
     }
   }
-  $('btn-settings').addEventListener('click', showSettings);
+  for (const b of document.querySelectorAll('#settings-size .seg')) {
+    b.addEventListener('click', () => { app.settingsN = +b.dataset.n; showSettings(); });
+  }
+  $('btn-calibrate').addEventListener('click', () => { app.N = app.settingsN; prepareSolver(app.N); startScan(true); });
+  $('btn-settings').addEventListener('click', () => { app.settingsN = app.N || 3; showSettings(); });
   $('btn-settings-close').addEventListener('click', () => { showView('home'); initHomeCanvases(); });
-  $('btn-palette-reset').addEventListener('click', () => { app.palette = DEFAULT_PALETTE.slice(); savePrefs(); showSettings(); });
-  $('btn-home').addEventListener('click', () => { pause(); showView('home'); });
-  function initHomeCanvases() { for (const card of document.querySelectorAll('.card')) { new window.Renderer(card.querySelector('canvas'), +card.dataset.n, { interactive: false, palette: app.palette }); } }
+  $('btn-palette-reset').addEventListener('click', () => { app.palettes[app.settingsN] = DEFAULT_PALETTE.slice(); app.calibrated[app.settingsN] = false; savePrefs(); showSettings(); });
+  $('btn-home').addEventListener('click', () => { pause(); app.calibrating = false; showView('home'); });
+  function initHomeCanvases() { for (const card of document.querySelectorAll('.card')) { new window.Renderer(card.querySelector('canvas'), +card.dataset.n, { interactive: false, palette: app.palettes[+card.dataset.n] }); } }
 
   // ---- 起動 ----
   function boot(saved) {
     loadPrefs();
-    if (saved && saved.palette) app.palette = saved.palette;
+    if (saved && saved.palettes) app.palettes = saved.palettes;
+    if (saved && saved.calibrated) app.calibrated = saved.calibrated;
     initHome();
     if (saved && saved.N && saved.scans && Object.keys(saved.scans).length === 6) {
       app.N = saved.N; app.scans = saved.scans; prepareSolver(app.N); showReview();
@@ -556,6 +598,6 @@
     window.addEventListener('resize', () => { if (solveR) solveR.render(); if (hintR) hintR.render(); });
   }
   const hot = window.claude && window.claude.hot;
-  if (hot && hot.snapshot) hot.snapshot(() => ({ N: app.N, scans: allScanned() ? app.scans : null, palette: app.palette }));
+  if (hot && hot.snapshot) hot.snapshot(() => ({ N: app.N, scans: allScanned() ? app.scans : null, palettes: app.palettes, calibrated: app.calibrated }));
   if (hot && hot.ready) hot.ready(d => boot(d || {})); else boot({});
 })();
