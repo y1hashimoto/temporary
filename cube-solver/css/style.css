@@ -136,3 +136,9 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
 
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; z-index: 20; max-width: 90vw; }
 @media (prefers-reduced-motion: reduce) { .progress .bar { transition: none; } }
+
+.scan-warn { margin: 8px 0 0; padding: 6px 10px; border-radius: 8px; background: #fff3cd; color: #7a5a00; font-size: 0.9rem; }
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: 0.95rem; padding: 6px 4px; }
+.check input { width: 20px; height: 20px; }
+.camera-box.flash::after { content: ''; position: absolute; inset: 0; background: #fff; animation: flash 0.35s ease-out forwards; pointer-events: none; }
+@keyframes flash { from { opacity: 0.8; } to { opacity: 0; } }

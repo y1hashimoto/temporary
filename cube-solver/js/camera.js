@@ -97,18 +97,25 @@
   // 「各色ちょうど per 枚」の制約付きで 6 色に分ける本体。labels (0..5) を返す
   // opts.fixed: {index: label} あらかじめラベルが決まっている枚 (3×3 のセンターなど)
   // opts.seeds: [lab×6] 各ラベルの初期中心 (キャリブレーション済みの見本色やセンター色)。無ければ色相順の分割から始める
+  // opts.partial: true なら「各色 per 枚以下」(読み取り途中の面だけを分類するとき)。false なら「ちょうど per 枚」
   function partition(labs, per, palette, opts) {
     opts = opts || {};
     const fixed = opts.fixed || {};
+    const partial = !!opts.partial;
     const n = labs.length;
     const labels = new Array(n).fill(-1);
     const feats = labs.map(l => ({ h: hueOf(l), L: l[0], C: chromaOf(l) }));
     const COLORS = [1, 2, 3, 4, 5];
-    // 1) 白: 彩度/明度 比が低い順に per 枚 (固定分は優先)
+    // 1) 白: 彩度/明度 比が低い順に per 枚 (固定分は優先)。途中読み取りでは閾値未満のものだけ
     const sat = labs.map(l => chromaOf(l) / Math.max(l[0], 20));
     const bySat = labs.map((_, i) => i).filter(i => !(i in fixed)).sort((a, b) => sat[a] - sat[b]);
     let whiteNeed = per;
     for (const i in fixed) { labels[i] = fixed[i]; if (fixed[i] === 0) whiteNeed--; }
+    if (partial) {
+      let whiteThr = 0.35;
+      if (opts.seeds && opts.seeds[0]) whiteThr = Math.max(whiteThr, 1.6 * chromaOf(opts.seeds[0]) / Math.max(opts.seeds[0][0], 20));
+      whiteNeed = Math.min(whiteNeed, bySat.filter(i => sat[i] < whiteThr).length);
+    }
     for (const i of bySat.slice(0, whiteNeed)) labels[i] = 0;
     const colored = bySat.slice(whiteNeed); // 再割り当ての対象 (固定分は含まない)
     const fixedColored = Object.keys(fixed).map(Number).filter(i => fixed[i] !== 0);
@@ -133,10 +140,16 @@
       partitionByHue(colored, feats, per, palette, labels);
     }
     // 4) 色相・明度・彩度で、枚数を保ったまま再割り当てを繰り返す (balanced k-means)
+    const seedFeats = opts.seeds ? opts.seeds.map(l => l ? { h: hueOf(l), L: l[0], C: chromaOf(l) } : null) : null;
     const centerOf = l => {
       const idx = allColored.filter(i => labels[i] === l);
-      if (!idx.length) return { h: 0, L: 50, C: 30 };
-      return { h: circMean(idx.map(i => feats[i].h)), L: idx.reduce((t, i) => t + feats[i].L, 0) / idx.length, C: idx.reduce((t, i) => t + feats[i].C, 0) / idx.length };
+      const seed = seedFeats && seedFeats[l];
+      if (!idx.length) return seed || { h: 0, L: 50, C: 30 };
+      const m = { h: circMean(idx.map(i => feats[i].h)), L: idx.reduce((t, i) => t + feats[i].L, 0) / idx.length, C: idx.reduce((t, i) => t + feats[i].C, 0) / idx.length };
+      if (!partial || !seed) return m;
+      // 途中読み取りでは枚数が少ないので、初期中心 (見本色) と実測の平均を枚数に応じて混ぜる
+      const w = 2 / (2 + idx.length);
+      return { h: circMean([seed.h, seed.h, m.h, m.h].slice(0, 2).concat(new Array(Math.round(idx.length)).fill(m.h))), L: seed.L * w + m.L * (1 - w), C: seed.C * w + m.C * (1 - w) };
     };
     for (let iter = 0; iter < 12; iter++) {
       const centers = {};
@@ -223,24 +236,24 @@
 
   // 6 色を 6 ラベルに 1 対 1 で割り当てる (全 720 通りから総距離最小)
   function bestPermutation(labs, refLabs) {
+    // labs (k 個, k<=6) に互いに異なるラベル 0..5 を付け、総距離を最小にする
+    const k = labs.length;
     let best = null, bestCost = Infinity;
-    const perm = [0, 1, 2, 3, 4, 5];
-    const rec = (k, cost) => {
+    const used = new Array(6).fill(false), cur = new Array(k);
+    const rec = (i, cost) => {
       if (cost >= bestCost) return;
-      if (k === 6) { bestCost = cost; best = perm.slice(); return; }
-      for (let j = k; j < 6; j++) {
-        [perm[k], perm[j]] = [perm[j], perm[k]];
-        rec(k + 1, cost + labDist(labs[k], refLabs[perm[k]]));
-        [perm[k], perm[j]] = [perm[j], perm[k]];
+      if (i === k) { bestCost = cost; best = cur.slice(); return; }
+      for (let l = 0; l < 6; l++) {
+        if (used[l]) continue;
+        used[l] = true; cur[i] = l;
+        rec(i + 1, cost + labDist(labs[i], refLabs[l]));
+        used[l] = false;
       }
     };
     rec(0, 0);
-    return best; // best[k] = labs[k] に付けるラベル
+    return best; // best[i] = labs[i] に付けるラベル
   }
 
-  // samples: [[r,g,b],...]  (6 面 × N² 枚, 面の順 U R F D L B)
-  // palette: 6 色の hex (ラベル 0..5 の見本色: 白 赤 緑 黄 橙 青)
-  // 2 パス: 1) 全体平均で軽く色かぶりを補正して分類 → 2) 白と判定した枚の色で補正し直して再分類
   // 初期中心ありの分割と色相順の分割の両方を試し、まとまりの良い方を採る
   function bestPartition(labs, per, palette, seedOpts) {
     const a = partition(labs, per, palette, {});
@@ -300,6 +313,92 @@
     return out;
   }
 
+  // 読み取り途中の分類 (ライブ表示用)。faces: {face: [rgb×N²]} (読み取り済み + 今映っている面)
+  // 戻り値 {labels: {face: [...]}, gain}
+  function classifyPartial(faces, N, palette, opts) {
+    opts = opts || {};
+    const per = N * N;
+    const keys = Object.keys(faces).map(Number);
+    const all = [], owner = [];
+    for (const f of keys) for (const s of faces[f]) { all.push(s); owner.push(f); }
+    if (!all.length) return { labels: {}, gain: [1, 1, 1] };
+    // 枚数が少ないうちはグレーワールド補正を弱める
+    const strength = 0.5 * Math.min(1, all.length / (6 * per));
+    const gain = gainFromAll(all, palette);
+    const labs = applyGain(all, gain, strength).map(rgbToLab);
+    const palLab = palette.map(h => rgbToLab(hexToRgb(h)));
+    const seeds = palLab.slice();
+    const fixed = {};
+    if (N === 3) {
+      // 読み取り済みの面のセンターは互いに違う色: 見本色に 1 対 1 で対応付けて初期中心にする
+      const cIdx = [];
+      keys.forEach((f, k) => cIdx.push(k * 9 + 4));
+      const perm = bestPermutation(cIdx.map(i => labs[i]), palLab);
+      cIdx.forEach((i, k) => { fixed[i] = perm[k]; seeds[perm[k]] = labs[i]; });
+    }
+    const r = partition(labs, per, palette, { partial: true, seeds, fixed });
+    const out = {};
+    keys.forEach((f, k) => { out[f] = r.labels.slice(k * per, (k + 1) * per); });
+    return { labels: out, gain, confidence: r.confidence };
+  }
+
+  // ---- 枠の自動調整 ----
+  // ctx: 縮小済みフレーム, square: 現在の枠 (同じ座標系), N: 分割数
+  // 枠を少しずつずらし・拡縮して、各マスの中央が均一 (分散小) で、マス同士の境目に色の変化がある位置を探す
+  function cellStats(data, W, H, x0, y0, w, h) {
+    let n = 0, sr = 0, sg = 0, sb = 0, sq = 0;
+    const xa = Math.max(0, Math.round(x0)), ya = Math.max(0, Math.round(y0)), xb = Math.min(W, Math.round(x0 + w)), yb = Math.min(H, Math.round(y0 + h));
+    for (let y = ya; y < yb; y++) {
+      let p = (y * W + xa) * 4;
+      for (let x = xa; x < xb; x++, p += 4) { const r = data[p], g = data[p + 1], b = data[p + 2]; sr += r; sg += g; sb += b; sq += r * r + g * g + b * b; n++; }
+    }
+    if (!n) return null;
+    const mr = sr / n, mg = sg / n, mb = sb / n;
+    return { mean: [mr, mg, mb], varSum: Math.max(0, sq / n - (mr * mr + mg * mg + mb * mb)), n };
+  }
+  function fitScore(data, W, H, sq, N) {
+    const cell = sq.size / N, inner = cell * 0.5;
+    let varTotal = 0, means = [];
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const st = cellStats(data, W, H, sq.x + c * cell + (cell - inner) / 2, sq.y + r * cell + (cell - inner) / 2, inner, inner);
+      if (!st) return -Infinity;
+      varTotal += Math.sqrt(st.varSum); means.push(st.mean);
+    }
+    // 枠のすぐ外側 (背景) は中のマスと違う色であってほしい
+    const m = Math.max(2, cell * 0.25);
+    let edge = 0;
+    const outs = [cellStats(data, W, H, sq.x - m, sq.y, m, sq.size), cellStats(data, W, H, sq.x + sq.size, sq.y, m, sq.size), cellStats(data, W, H, sq.x, sq.y - m, sq.size, m), cellStats(data, W, H, sq.x, sq.y + sq.size, sq.size, m)];
+    const borderCells = [];
+    for (let i = 0; i < N; i++) { borderCells.push(means[i * N], means[i * N + N - 1], means[i], means[(N - 1) * N + i]); }
+    let bm = [0, 0, 0]; for (const c of borderCells) { bm[0] += c[0]; bm[1] += c[1]; bm[2] += c[2]; } bm = bm.map(v => v / borderCells.length);
+    for (const o of outs) if (o) edge += Math.hypot(o.mean[0] - bm[0], o.mean[1] - bm[1], o.mean[2] - bm[2]);
+    return { score: edge * 0.5 - varTotal / (N * N) * 2, edge, noise: varTotal / (N * N) };
+  }
+  function autoFit(ctx, W, H, square, N) {
+    const data = ctx.getImageData(0, 0, W, H).data;
+    let best = { x: square.x, y: square.y, size: square.size }, bestFit = fitScore(data, W, H, best, N), bestScore = bestFit.score;
+    const base = { ...best };
+    const step = Math.max(1, square.size * 0.04);
+    for (const ds of [-0.12, -0.06, 0, 0.06, 0.12]) {
+      const size = base.size * (1 + ds);
+      for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) {
+        const cand = { x: base.x + (base.size - size) / 2 + dx * step, y: base.y + (base.size - size) / 2 + dy * step, size };
+        if (cand.x < 0 || cand.y < 0 || cand.x + size > W || cand.y + size > H) continue;
+        const fs = fitScore(data, W, H, cand, N);
+        if (fs.score > bestScore + 1e-6) { bestScore = fs.score; best = cand; bestFit = fs; }
+      }
+    }
+    // present: 枠の中 (ステッカー) と枠のすぐ外 (背景) の色がはっきり違う = キューブが枠に入っていそう
+    return { square: best, score: bestScore, edge: bestFit.edge, noise: bestFit.noise, present: bestFit.edge >= 60 };
+  }
+
+  // 露出の目安: 白飛び / 黒つぶれのマスの割合
+  function exposureCheck(samples) {
+    let bright = 0, dark = 0;
+    for (const s of samples) { const mx = Math.max(s[0], s[1], s[2]), mn = Math.min(s[0], s[1], s[2]); if (mx >= 250 && mn >= 200) bright++; if (mx < 45) dark++; }
+    return { bright: bright / samples.length, dark: dark / samples.length };
+  }
+
   function labToRgbApprox(lab) {
     const [L, a, b] = lab;
     let y = (L + 16) / 116, x = a / 500 + y, z = y - b / 200;
@@ -351,5 +450,5 @@
     this.video.srcObject = null;
   };
 
-  root.ColorScan = { rgbToLab, labDist, hexToRgb, rgbToHex, sampleGrid, classify, calibrate, nearestLabels, CameraFeed };
+  root.ColorScan = { rgbToLab, labDist, hexToRgb, rgbToHex, sampleGrid, classify, classifyPartial, calibrate, autoFit, exposureCheck, nearestLabels, CameraFeed };
 })(typeof self !== 'undefined' ? self : globalThis);
