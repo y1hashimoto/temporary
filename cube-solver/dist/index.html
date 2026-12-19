@@ -6140,18 +6140,24 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
     updatePlayerUI();
   }
   function moveDuration() { const s = +$('speed').value; return 1300 - s * 110; }
+  // アニメーション完了時: 手の番号を進め、表示状態を手順から計算し直して同期する
+  // (連打などで途中終了した場合でも、3D の状態が手順とずれないようにする)
+  function syncRenderer() { solveR.setState(stateAt(player.index)); }
   function stepForward(cb) {
+    // 前の手がまだ動いていれば先に完了させる (完了時に index が進む)。その後で次の手を取る
+    solveR.finishAnim();
     if (player.index >= player.moves.length) { pause(); return; }
     const mv = player.moves[player.index];
-    solveR.animateMove(mv, moveDuration(), () => { player.index++; updatePlayerUI(); if (cb) cb(); });
+    solveR.animateMove(mv, moveDuration(), () => { player.index++; syncRenderer(); updatePlayerUI(); if (cb) cb(); });
     updatePlayerUI(mv);
   }
   function stepBack() {
-    if (player.index <= 0) return;
     pause();
+    solveR.finishAnim();
+    if (player.index <= 0) return;
     const mv = player.moves[player.index - 1];
     const inv = { face: mv.face, layers: mv.layers, amount: (4 - mv.amount) % 4 };
-    solveR.animateMove(inv, moveDuration() * 0.7, () => { player.index--; updatePlayerUI(); });
+    solveR.animateMove(inv, moveDuration() * 0.7, () => { player.index--; syncRenderer(); updatePlayerUI(); });
   }
   function play() {
     if (player.index >= player.moves.length) jumpTo(0);
@@ -6182,7 +6188,11 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
     $('progress-bar').style.width = (total ? (i / total) * 100 : 100) + '%';
     const cur = animatingMove || player.moves[i];
     if (cur) { $('now-move').textContent = CM.moveName(cur); $('now-desc').textContent = describeMove(cur) + (animatingMove ? '' : '（次の手）'); }
-    else if (total) { $('now-move').textContent = '✓'; $('now-desc').textContent = '完成です！'; }
+    else if (total) {
+      const done = CM.isSolved(stateAt(total), app.N);
+      $('now-move').textContent = done ? '✓' : '!';
+      $('now-desc').textContent = done ? '完成です！' : '表示がずれています。「最初へ」で戻してからやり直してください。';
+    }
     const showIdx = animatingMove ? i : i; // 現在ハイライトする手
     let curEl = null;
     for (const b of document.querySelectorAll('#phases .mv')) {
@@ -6249,7 +6259,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
     }
     window.addEventListener('resize', () => { if (solveR) solveR.render(); if (hintR) hintR.render(); });
   }
-  window.__app = app; // デバッグ/テスト用
+  window.__dbg = { player, stateAt, get solveR() { return solveR; } }; window.__app = app; // デバッグ/テスト用
   const hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) hot.snapshot(() => ({ N: app.N, scans: allScanned() ? app.scans : null, palettes: app.palettes, calibrated: app.calibrated }));
   if (hot && hot.ready) hot.ready(d => boot(d || {})); else boot({});
