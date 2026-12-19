@@ -217,6 +217,66 @@
   }
 
   const Analysis = { deriveScheme, schemeFromCenters, relabel, countCheck, cornerPermOri, edgePermOri3, permParity, wingIdentity, validate, OPP };
+  // ---- 読み取りの自動修正 ----
+  // labels: 読み取り結果, ranked: 各マスの候補ラベル (近い順), confidence: 確信度 (低いほど怪しい)
+  // 枚数の過不足を直し、それでも実在しない状態なら、怪しいマスから順に 2 番目の候補への入れ替えを試す
+  function autoFix(N, labels, ranked, confidence) {
+    const per = N * N, total = 6 * per;
+    const out = Array.from(labels);
+    const changed = [];
+    const conf = i => (confidence ? confidence[i] : 0.5);
+    const alt = (i, cur) => { const r = ranked ? ranked[i] : null; if (!r) return -1; for (const l of r) if (l !== cur) return l; return -1; };
+    // 1) 枚数合わせ: 多い色のマスのうち、少ない色が次の候補になっている最も怪しいものを付け替える
+    for (let guard = 0; guard < total; guard++) {
+      const cnt = new Array(6).fill(0); for (const v of out) cnt[v]++;
+      const over = cnt.findIndex(c => c > per), under = cnt.findIndex(c => c < per);
+      if (over < 0 || under < 0) break;
+      let best = -1, bs = Infinity;
+      for (let i = 0; i < total; i++) {
+        if (out[i] !== over) continue;
+        if (N === 3 && i % 9 === 4) continue; // センターは動かさない
+        const r = ranked ? ranked[i] : [];
+        const pos = r.indexOf(under);
+        const score = (pos < 0 ? 10 : pos) + conf(i);
+        if (score < bs) { bs = score; best = i; }
+      }
+      if (best < 0) break;
+      changed.push({ index: best, from: out[best], to: under }); out[best] = under;
+    }
+    const v0 = validate(N, out);
+    if (!v0.error) return { labels: out, changed, error: null };
+    // 2) 怪しいマス同士の入れ替え (枚数は変わらない)。深さ 1、次に深さ 2
+    const cand = [];
+    for (let i = 0; i < total; i++) { if (N === 3 && i % 9 === 4) continue; cand.push(i); }
+    cand.sort((a, b) => conf(a) - conf(b));
+    const top = cand.slice(0, 14);
+    const trySwap = (pairs) => {
+      const t = out.slice();
+      for (const [i, j] of pairs) { const tmp = t[i]; t[i] = t[j]; t[j] = tmp; }
+      return validate(N, t).error ? null : t;
+    };
+    // 入れ替え候補: i の次候補の色を持つマス j (怪しい順)
+    const partners = i => {
+      const a = alt(i, out[i]); if (a < 0) return [];
+      return cand.filter(j => j !== i && out[j] === a).slice(0, 8);
+    };
+    for (const i of top) for (const j of partners(i)) {
+      const t = trySwap([[i, j]]);
+      if (t) return { labels: t, changed: changed.concat([{ index: i, from: out[i], to: out[j] }, { index: j, from: out[j], to: out[i] }]), error: null };
+    }
+    const top2 = top.slice(0, 8);
+    for (let x = 0; x < top2.length; x++) for (let y = x + 1; y < top2.length; y++) {
+      const i = top2[x], k = top2[y];
+      for (const j of partners(i).slice(0, 4)) for (const l of partners(k).slice(0, 4)) {
+        if (new Set([i, j, k, l]).size < 4) continue;
+        const t = trySwap([[i, j], [k, l]]);
+        if (t) return { labels: t, changed: changed.concat([{ index: i, from: out[i], to: out[j] }, { index: j, from: out[j], to: out[i] }, { index: k, from: out[k], to: out[l] }, { index: l, from: out[l], to: out[k] }]), error: null };
+      }
+    }
+    return { labels: out, changed, error: validate(N, out).error };
+  }
+  Analysis.autoFix = autoFix;
+
   if (typeof module !== 'undefined' && module.exports) module.exports = Analysis;
   else root.Analysis = Analysis;
 })(typeof self !== 'undefined' ? self : globalThis);

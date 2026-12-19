@@ -195,7 +195,12 @@
       for (const k of COLORS) if (k !== labels[i]) d1 = Math.min(d1, featDist(feats[i], centers[k]));
       return d1 <= 0 ? 0 : Math.max(0, Math.min(1, (d1 - d0) / d1));
     });
-    return { labels, confidence, cost };
+    // 各マスの候補順 (近い順)。自動修正の候補に使う
+    const ranked = labs.map((l, i) => {
+      const order = COLORS.slice().sort((a, b) => featDist(feats[i], centers[a]) - featDist(feats[i], centers[b]));
+      return labels[i] === 0 ? [0].concat(order) : (sat[i] < Math.max(0.5, minColoredSat * 1.3) ? order.slice(0, 1).concat([0], order.slice(1)) : order.concat([0]));
+    });
+    return { labels, confidence, cost, ranked };
   }
 
   // 色相の円環順に並べて per 枚ずつ 5 ブロックに切り、見本色の色相順で名前を付ける (初期分割)
@@ -300,7 +305,7 @@
       for (const i of idx) { m[0] += labs2[i][0]; m[1] += labs2[i][1]; m[2] += labs2[i][2]; }
       measured[l] = labToRgbApprox(m.map(v => v / Math.max(1, idx.length)));
     }
-    return { labels: r2.labels, measured, confidence: r2.confidence, gain };
+    return { labels: r2.labels, measured, confidence: r2.confidence, ranked: r2.ranked, gain };
   }
 
   // キャリブレーション: 揃ったキューブの各面 (N² 枚ずつ) の色から見本 6 色を作る。
@@ -399,6 +404,164 @@
     return { bright: bright / samples.length, dark: dark / samples.length };
   }
 
+  // ---- 読み取り前の「6 色チェック」 ----
+  // キューブを動かして見せてもらいながらステッカー色を集め、6 つのまとまりに分ける。
+  // 6 つがはっきり分かれて、それぞれ十分な枚数が集まったら complete。
+  function rndSeeded(n) { const x = Math.sin(n + 1) * 43758.5453; return x - Math.floor(x); }
+  function ColorDiscovery(palette) {
+    this.palette = palette;
+    this.pool = []; this.max = 720;
+    this.centers = null; this.stableRuns = 0; this.result = { found: [], complete: false, clusters: [] };
+  }
+  ColorDiscovery.prototype.add = function (samples) {
+    for (const s of samples) {
+      // 白飛びした色付きステッカーは色相が変わってしまうので使わない (白っぽいものは残す)
+      this.pool.push(s);
+    }
+    if (this.pool.length > this.max) this.pool.splice(0, this.pool.length - this.max);
+    return this.update();
+  };
+  // 色付きのまとまり同士の距離 (色相を主、明度・彩度を従)
+  function clusterCenter(items, feats) {
+    let x = 0, y = 0, L = 0, C = 0;
+    for (const i of items) { const f = feats[i]; x += Math.cos(f.h * Math.PI / 180); y += Math.sin(f.h * Math.PI / 180); L += f.L; C += f.C; }
+    let h = Math.atan2(y, x) * 180 / Math.PI; if (h < 0) h += 360;
+    return { h, L: L / items.length, C: C / items.length };
+  }
+  // まとまり (最大 8 個) に、互いに異なる色ラベル (1..5) を総距離最小で付ける。余るまとまりには -1 (名前なし)
+  function assignColorNames(labs, palLab, counts) {
+    const k = labs.length; let best = null, bestCost = Infinity;
+    const used = new Array(6).fill(false), cur = new Array(k);
+    const maxC = Math.max(1, ...counts);
+    const rec = (i, cost) => {
+      if (cost >= bestCost) return;
+      if (i === k) { bestCost = cost; best = cur.slice(); return; }
+      for (let l = 1; l <= 5; l++) { if (used[l]) continue; used[l] = true; cur[i] = l; rec(i + 1, cost + labDist(labs[i], palLab[l])); used[l] = false; }
+      // 名前を付けない (枚数が多いまとまりほど付けないコストが高い)
+      cur[i] = -1; rec(i + 1, cost + 30 + 40 * counts[i] / maxC);
+    };
+    rec(0, 0); return best || [];
+  }
+  ColorDiscovery.prototype.update = function () {
+    const pool = this.pool;
+    const empty = { found: new Array(6).fill(null), clusters: [], complete: false, progress: 0 };
+    if (pool.length < 24) return this.result = empty;
+    const need = Math.max(8, Math.round(pool.length * 0.015));
+    // 1) 白: 彩度/明度 比が低いもの。しきい値は分布のいちばん大きな切れ目 (0.4 以下) に合わせる
+    const splitWhite = labs => {
+      const sat = labs.map(l => chromaOf(l) / Math.max(l[0], 20));
+      const sorted = sat.slice().sort((a, b) => a - b);
+      let thr = 0.3, gap = 0;
+      for (let i = 1; i < sorted.length; i++) { const a = sorted[i - 1], b = sorted[i]; if (a >= 0.08 && b <= 0.6 && b - a > gap) { gap = b - a; thr = (a + b) / 2; } }
+      thr = Math.min(0.4, Math.max(0.2, gap > 0.06 ? thr : 0.3));
+      const whiteIdx = [], colorIdx = [];
+      labs.forEach((l, i) => (sat[i] < thr ? whiteIdx : colorIdx).push(i));
+      return { whiteIdx, colorIdx };
+    };
+    let labs = pool.map(rgbToLab);
+    let { whiteIdx, colorIdx } = splitWhite(labs);
+    // 白が見つかっていれば、白が無彩色になるように全体の色かぶりを補正してから色を分ける
+    let gain = [1, 1, 1];
+    if (whiteIdx.length >= need) {
+      const m = [0, 0, 0]; for (const i of whiteIdx) { m[0] += pool[i][0]; m[1] += pool[i][1]; m[2] += pool[i][2]; }
+      const w = m.map(v => v / whiteIdx.length), avg = (w[0] + w[1] + w[2]) / 3;
+      gain = w.map(v => Math.max(0.6, Math.min(1.7, avg / Math.max(1, v))));
+      labs = pool.map(s => rgbToLab([Math.min(255, s[0] * gain[0]), Math.min(255, s[1] * gain[1]), Math.min(255, s[2] * gain[2])]));
+      ({ whiteIdx, colorIdx } = splitWhite(labs));
+    }
+    // 2) 色付き: 近いものをまとめる (しきい値クラスタリング) → 近いまとまり同士を併合
+    const feats = labs.map(l => ({ h: hueOf(l), L: l[0], C: chromaOf(l) }));
+    // 色付き: 色相を主にした距離で近いものをまとめ、近いまとまり同士を併合する。
+    // 明るさ・鮮やかさの違い (面の向きや影) は軽く扱い、色相の違い (赤と橙、黄と緑) で分ける
+    const dDisc = (a, b) => { const dh = hueDiff(a.h, b.h); return Math.sqrt(dh * dh + Math.pow((a.L - b.L) * 0.5, 2) + Math.pow((a.C - b.C) * 0.3, 2)); };
+    const T1 = 7, T2 = 11;
+    let clusters = [];
+    for (const i of colorIdx) {
+      let best = -1, bd = Infinity;
+      for (let k = 0; k < clusters.length; k++) { const d = dDisc(feats[i], clusters[k].c); if (d < bd) { bd = d; best = k; } }
+      if (best >= 0 && bd < T1) { clusters[best].items.push(i); if (clusters[best].items.length % 4 === 0) clusters[best].c = clusterCenter(clusters[best].items, feats); }
+      else clusters.push({ items: [i], c: { ...feats[i] } });
+    }
+    for (const cl of clusters) cl.c = clusterCenter(cl.items, feats);
+    for (let guard = 0; guard < 200; guard++) {
+      let bi = -1, bj = -1, bd = Infinity;
+      for (let i = 0; i < clusters.length; i++) for (let j = i + 1; j < clusters.length; j++) { const d = dDisc(clusters[i].c, clusters[j].c); if (d < bd) { bd = d; bi = i; bj = j; } }
+      if (bi < 0 || bd >= T2) break;
+      clusters[bi].items = clusters[bi].items.concat(clusters[bj].items); clusters[bi].c = clusterCenter(clusters[bi].items, feats); clusters.splice(bj, 1);
+    }
+    for (const cl of clusters) cl.sep = Math.min(...clusters.map(o => o === cl ? Infinity : dDisc(cl.c, o.c)));
+    clusters.sort((a, b) => b.items.length - a.items.length);
+    const major = clusters.filter(cl => cl.items.length >= need).slice(0, 8);
+    const meanLab = items => { const m = [0, 0, 0]; for (const i of items) { m[0] += labs[i][0]; m[1] += labs[i][1]; m[2] += labs[i][2]; } return m.map(v => v / items.length); };
+    // 3) 名前付け: 白があれば白を基準に色かぶりを補正してから、見本色に 1 対 1 対応
+    const palLab = this.palette.map(h => rgbToLab(hexToRgb(h)));
+    const whiteOk = whiteIdx.length >= need;
+    const majorLab = major.map(cl => meanLab(cl.items)); // 補正後の色 (名前付け用)
+    const corrected = majorLab;
+    // 表示・見本用には補正前 (カメラに映ったままの) 色を使う
+    const rawMean = items => { const m = [0, 0, 0]; for (const i of items) { m[0] += pool[i][0]; m[1] += pool[i][1]; m[2] += pool[i][2]; } return rgbToHex(m.map(v => v / items.length)); };
+    const names = assignColorNames(corrected, palLab, major.map(cl => cl.items.length));
+    const found = new Array(6).fill(null);
+    const out = [];
+    if (whiteOk) { found[0] = { lab: meanLab(whiteIdx), hex: rawMean(whiteIdx), count: whiteIdx.length, label: 0 }; out.push(found[0]); }
+    major.forEach((cl, k) => {
+      // 名前が付かなかった / 付けた名前の見本色から遠すぎるまとまり (影や背景など) は数えない
+      const o = { lab: majorLab[k], hex: rawMean(cl.items), count: cl.items.length, label: names[k], dist: names[k] >= 0 ? labDist(corrected[k], palLab[names[k]]) : -1 };
+      out.push(o);
+      if (names[k] < 0 || o.dist > 55) return;
+      found[names[k]] = o;
+    });
+    const nFound = found.filter(Boolean).length;
+    this.stableRuns = (nFound === 6 && this.lastFound === 6) ? this.stableRuns + 1 : 0;
+    this.lastFound = nFound;
+    const complete = nFound === 6 && pool.length >= 150 && this.stableRuns >= 2;
+    return this.result = { found, clusters: out, complete, progress: Math.min(1, (nFound / 6) * 0.8 + Math.min(1, pool.length / 150) * 0.2), gain, extra: clusters.length - major.length };
+  };
+  // 確認済みの 6 色から見本色 (hex 6 つ、ラベル順) を作る
+  ColorDiscovery.prototype.palette6 = function () {
+    const r = this.result; if (!r || !r.found || r.found.some(x => !x)) return null;
+    return r.found.map(cl => cl.hex);
+  };
+
+  // ---- 斜めから 3 面まとめて読む (2 枚モード) ----
+  // 六角形のテンプレート: 中心 (cx, cy)、横幅の半分 w、上面の潰れ具合 k (1 = 等角投影)
+  function isoHexagon(cx, cy, w, k) {
+    const s = w / 0.866; // 辺の長さ (投影前の目安)
+    const v = s * (1.5 - k / 2); // 側面の縦の辺の長さ
+    return {
+      T: [cx, cy - k * s], Lu: [cx - w, cy - k * s / 2], Ru: [cx + w, cy - k * s / 2], C: [cx, cy],
+      Bt: [cx, cy + v], Ld: [cx - w, cy + v - k * s / 2], Rd: [cx + w, cy + v - k * s / 2],
+    };
+  }
+  // 各写真で見える 3 面: face, 原点 (行 0 列 0 の角), 列方向の終点, 行方向の終点 (六角形の頂点名)
+  const ISO_VIEWS = {
+    1: { name: '上から', faces: [{ face: 0, o: 'T', c: 'Ru', r: 'Lu' }, { face: 2, o: 'Lu', c: 'C', r: 'Ld' }, { face: 1, o: 'C', c: 'Ru', r: 'Bt' }] },
+    2: { name: '裏返して', faces: [{ face: 3, o: 'Lu', c: 'T', r: 'C' }, { face: 4, o: 'Bt', c: 'Ld', r: 'C' }, { face: 5, o: 'Rd', c: 'Bt', r: 'Ru' }] },
+  };
+  // 面ごとの N×N マスの中心座標と、マスの大きさの目安
+  function isoCells(hex, spec, N) {
+    const o = hex[spec.o], c = hex[spec.c], r = hex[spec.r];
+    const ac = [(c[0] - o[0]) / N, (c[1] - o[1]) / N], ar = [(r[0] - o[0]) / N, (r[1] - o[1]) / N];
+    const pts = [];
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) pts.push([o[0] + ac[0] * (j + 0.5) + ar[0] * (i + 0.5), o[1] + ac[1] * (j + 0.5) + ar[1] * (i + 0.5)]);
+    return { points: pts, ac, ar, size: Math.min(Math.hypot(ac[0], ac[1]), Math.hypot(ar[0], ar[1])) };
+  }
+  // 点の周りの小さな領域の中央値色
+  function samplePoints(ctx, points, radius) {
+    const out = [];
+    for (const [px, py] of points) {
+      const x0 = Math.max(0, Math.round(px - radius)), y0 = Math.max(0, Math.round(py - radius));
+      const w = Math.max(1, Math.round(2 * radius)), h = Math.max(1, Math.round(2 * radius));
+      const data = ctx.getImageData(x0, y0, w, h).data;
+      const rs = [], gs = [], bs = [];
+      for (let i = 0; i < data.length; i += 4) { rs.push(data[i]); gs.push(data[i + 1]); bs.push(data[i + 2]); }
+      rs.sort((a, b) => a - b); gs.sort((a, b) => a - b); bs.sort((a, b) => a - b);
+      const m = Math.floor(rs.length / 2);
+      out.push([rs[m], gs[m], bs[m]]);
+    }
+    return out;
+  }
+
   function labToRgbApprox(lab) {
     const [L, a, b] = lab;
     let y = (L + 16) / 116, x = a / 500 + y, z = y - b / 200;
@@ -450,5 +613,5 @@
     this.video.srcObject = null;
   };
 
-  root.ColorScan = { rgbToLab, labDist, hexToRgb, rgbToHex, sampleGrid, classify, classifyPartial, calibrate, autoFit, exposureCheck, nearestLabels, CameraFeed };
+  root.ColorScan = { rgbToLab, labDist, hexToRgb, rgbToHex, sampleGrid, classify, classifyPartial, calibrate, autoFit, exposureCheck, nearestLabels, CameraFeed, ColorDiscovery, isoHexagon, ISO_VIEWS, isoCells, samplePoints };
 })(typeof self !== 'undefined' ? self : globalThis);

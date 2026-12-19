@@ -36,6 +36,11 @@
     mode: 'none',   // live | photo | none
     squareFrac: 0.62, squareOffset: { x: 0, y: 0 },
     autoCapture: true, autoFit: true,
+    scanPhase: 'colors',     // colors (6 色の確認) → faces (1 面ずつ) / iso (斜めから 2 枚)
+    scanMode: 'faces',
+    disc: null, namePerm: [0, 1, 2, 3, 4, 5],
+    iso: { idx: 1, offset: { x: 0, y: 0 }, w: 0.3, k: 0.8 },
+    ranked: null, fixed: null,
     fitSquare: null,        // 自動調整後の枠 (ソース座標)
     live: { labels: null, stable: 0, lastKey: '', cooldown: 0, movedSince: true, exposure: null },
     photoImage: null,
@@ -133,15 +138,111 @@
     app.calibrating = !!calibrating;
     app.scans = {}; app.samples = {}; app.measured = null; app.faceIdx = 0; app.photoImage = null; app.squareOffset = { x: 0, y: 0 };
     app.fitSquare = null; app.live = { labels: null, stable: 0, lastKey: '', cooldown: 0, movedSince: true, exposure: null };
+    app.ranked = null; app.fixed = null; app.iso.idx = 1; app.iso.offset = { x: 0, y: 0 };
+    app.disc = new CS.ColorDiscovery(DEFAULT_PALETTE); app.namePerm = [0, 1, 2, 3, 4, 5];
     showView('scan');
-    $('auto-capture').checked = app.autoCapture;
-    $('btn-manual').classList.toggle('hidden', app.calibrating);
-    $('btn-to-review').textContent = app.calibrating ? '色見本を登録する' : '読み取り結果を確認';
-    buildNet($('net-scan'), !app.calibrating);
     if (!hintR || hintR.N !== app.N) { hintR = new window.Renderer($('hint-canvas'), app.N, { interactive: false, faceLabels: true, palette: app.palette }); }
     hintR.setPalette(app.palette);
-    updateScanUI();
+    buildNet($('net-scan'), !app.calibrating);
+    $('auto-capture').checked = app.autoCapture;
+    $('btn-to-review').textContent = app.calibrating ? '色見本を登録する' : '読み取り結果を確認';
+    setScanPhase(app.calibrating ? 'faces' : 'colors');
     startCamera();
+  }
+  const ISO_HINTS = {
+    1: '<strong>① 斜め上から</strong><br><strong>上面(U)</strong>が上、<strong>正面(F)</strong>が左下、<strong>右面(R)</strong>が右下に見えるように、キューブの角を手前にして斜め上から映します。六角形の枠の各マスにステッカーが入るように、ドラッグで位置、スライダーで大きさと傾きを合わせてください。',
+    2: '<strong>② 裏返して</strong><br>キューブを持ち替えて、<strong>下面(D)</strong>が上、<strong>左面(L)</strong>が左下、<strong>後面(B)</strong>が右下に見えるようにします（①で見えていなかった 3 面）。',
+  };
+  function setScanPhase(phase) {
+    app.scanPhase = phase;
+    const colors = phase === 'colors', iso = phase === 'iso';
+    $('color-check').classList.toggle('hidden', !colors);
+    $('face-steps').classList.toggle('hidden', colors || iso);
+    $('hint-box').classList.toggle('hidden', colors);
+    $('hint-canvas').classList.toggle('hidden', iso);
+    $('net-scan').classList.toggle('hidden', colors);
+    $('btn-capture').classList.toggle('hidden', colors);
+    $('btn-manual').classList.toggle('hidden', colors || app.calibrating);
+    $('btn-redo-face').classList.toggle('hidden', colors || iso);
+    $('auto-capture').parentElement.classList.toggle('hidden', colors || iso);
+    $('iso-k-label').classList.toggle('hidden', !iso);
+    $('scan-mode').classList.toggle('hidden', app.calibrating);
+    for (const b of document.querySelectorAll('#scan-mode .seg')) b.classList.toggle('current', b.dataset.mode === app.scanMode);
+    $('btn-capture').textContent = iso ? `この写真を取り込む（${app.iso.idx}/2）` : 'この面を読み取る';
+    if (colors) renderSwatches();
+    app.live.window = []; app.live.stable = 0; app.live.cooldown = 4;
+    updateScanUI();
+  }
+  // 6 色チェックの表示
+  function renderSwatches() {
+    const r = app.disc ? app.disc.result : null;
+    const box = $('swatches'); box.innerHTML = '';
+    let n = 0;
+    for (let l = 0; l < 6; l++) {
+      const name = app.namePerm[l];
+      const f = r && r.found ? r.found[l] : null;
+      const el = document.createElement('button'); el.type = 'button'; el.className = 'swatch' + (f ? ' found' : '');
+      el.innerHTML = `<i style="background:${f ? f.hex : 'transparent'}"></i><span>${COLOR_NAMES[name]}</span>${f ? '<b>✓</b>' : ''}`;
+      if (f) { n++; el.addEventListener('click', () => renameSwatch(l)); }
+      box.appendChild(el);
+    }
+    $('color-progress').style.width = Math.round((r && r.progress ? r.progress : 0) * 100) + '%';
+    const ok = n === 6;
+    $('btn-colors-ok').disabled = !ok;
+    $('color-check-text').textContent = ok
+      ? (r.complete ? '6 色すべてを確認しました。色の名前が合っていれば「この 6 色で読み取りを始める」を押してください。' : '6 色が見えました。もう少し回して安定させるか、このまま始めてください。')
+      : `キューブをゆっくり回して、6 色すべてを枠の中に映してください（${n} / 6 色）。`;
+    $('btn-colors-skip').textContent = app.calibrated[app.N] ? '前回の色で始める' : '見本色のまま始める';
+  }
+  // 見つかった色の名前を付け替える (2 つの名前を入れ替える)
+  function renameSwatch(l) {
+    const menu = $('rename-menu'); menu.innerHTML = '';
+    const title = document.createElement('p'); title.className = 'note'; title.textContent = 'この色の正しい名前は？'; menu.appendChild(title);
+    const row = document.createElement('div'); row.className = 'btnrow';
+    for (let m = 0; m < 6; m++) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = COLOR_NAMES[m];
+      b.addEventListener('click', () => {
+        const cur = app.namePerm[l]; const other = app.namePerm.indexOf(m);
+        app.namePerm[l] = m; if (other >= 0) app.namePerm[other] = cur;
+        menu.classList.add('hidden'); renderSwatches();
+      });
+      row.appendChild(b);
+    }
+    const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'btn ghost'; cancel.textContent = 'やめる'; cancel.addEventListener('click', () => menu.classList.add('hidden')); row.appendChild(cancel);
+    menu.appendChild(row); menu.classList.remove('hidden');
+  }
+  function confirmColors(usePalette) {
+    if (usePalette) {
+      const r = app.disc.result; const pal = new Array(6);
+      for (let l = 0; l < 6; l++) pal[app.namePerm[l]] = r.found[l].hex;
+      app.palettes[app.N] = pal; app.calibrated[app.N] = true; savePrefs();
+      if (hintR) hintR.setPalette(app.palette);
+      toast('6 色を登録しました。面の読み取りを始めます。');
+    }
+    setScanPhase(app.scanMode);
+  }
+  $('btn-colors-ok').addEventListener('click', () => confirmColors(true));
+  $('btn-colors-skip').addEventListener('click', () => confirmColors(false));
+  for (const b of document.querySelectorAll('#scan-mode .seg')) {
+    b.addEventListener('click', () => { app.scanMode = b.dataset.mode; if (app.scanPhase !== 'colors') setScanPhase(app.scanMode); else for (const x of document.querySelectorAll('#scan-mode .seg')) x.classList.toggle('current', x.dataset.mode === app.scanMode); });
+  }
+  // ---- 斜めから 2 枚 (3 面ずつ) ----
+  function isoHex(src) {
+    const w = Math.min(src.w, src.h) * app.iso.w;
+    return CS.isoHexagon(src.w / 2 + app.iso.offset.x, src.h / 2 + app.iso.offset.y, w, app.iso.k);
+  }
+  // 今の写真/映像から 3 面分の色を取る → {face: samples}
+  function sampleIso(src) {
+    const N = app.N;
+    let ctx, k;
+    if (app.mode === 'live') { ctx = drawSourceToWork(src); k = ctx.k; } else { ctx = photoCanvas.getContext('2d', { willReadFrequently: true }); k = 1; }
+    const hex = isoHex(src);
+    const out = {};
+    for (const spec of CS.ISO_VIEWS[app.iso.idx].faces) {
+      const cells = CS.isoCells(hex, spec, N);
+      out[spec.face] = CS.samplePoints(ctx, cells.points.map(p => [p[0] * k, p[1] * k]), Math.max(2, cells.size * k * 0.2));
+    }
+    return out;
   }
   function currentFace() { return SCAN_ORDER[app.faceIdx]; }
   function allScanned() { return SCAN_ORDER.every(f => app.scans[f]); }
@@ -167,6 +268,7 @@
   }
   function setPhotoMode(msg) {
     app.mode = app.photoImage ? 'photo' : 'none';
+    if (app.scanPhase === 'colors' && app.view === 'scan') { setScanPhase(app.scanMode); toast('写真モードでは色の確認を省略します（読み取り後にまとめて判定します）', 3500); }
     video.classList.add('hidden');
     if (msg) { $('camera-msg').textContent = msg; $('camera-msg').classList.remove('hidden'); }
     startPreview();
@@ -228,10 +330,11 @@
     return CS.sampleGrid(photoCanvas.getContext('2d', { willReadFrequently: true }), squareIn(src), app.N);
   }
   // 読み取り済みの面 + 今映っている面をまとめて分類 (ライブ表示と、読み取り済み面のラベル更新に使う)
-  function liveLabels(samples) {
+  function liveLabels(samples, extraFaces) {
     const faces = {}; for (const f in app.samples) faces[f] = app.samples[f];
     const cur = currentFace();
     if (samples) faces[cur] = samples;
+    if (extraFaces) for (const f in extraFaces) faces[f] = extraFaces[f];
     const r = CS.classifyPartial(faces, app.N, app.palette, { calibrated: !!app.calibrated[app.N] });
     return r.labels;
   }
@@ -250,13 +353,16 @@
     ctx.clearRect(0, 0, box.width, box.height);
     if (!src) return;
     const N = app.N;
+    if (app.scanPhase === 'iso') { drawIsoOverlay(ctx, src); return; }
     let labels = null, samples = null;
+    const colorsPhase = app.scanPhase === 'colors';
     try {
       if (app.mode === 'live') updateFit(src);
       samples = sampleCurrent(src);
       app.lastSamples = samples;
-      labels = app.calibrating ? new Array(N * N).fill(currentFace()) : liveLabels(samples)[currentFace()];
+      labels = (app.calibrating || colorsPhase) ? new Array(N * N).fill(currentFace()) : liveLabels(samples)[currentFace()];
       app.live.exposure = CS.exposureCheck(samples);
+      if (colorsPhase && app.mode === 'live' && app.live.present !== false) { app.disc.add(samples); renderSwatches(); }
     } catch (e) { /* クロスオリジン等 */ }
     const sq = squareIn(src), dr = displayRect(src);
     const X = dr.x + sq.x * dr.scale, Y = dr.y + sq.y * dr.scale, S = sq.size * dr.scale;
@@ -265,7 +371,7 @@
     if (labels) {
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
         const l = labels[r * N + c];
-        ctx.fillStyle = app.calibrating && samples ? `rgb(${samples[r * N + c].map(Math.round).join(',')})` : colorOfLabel(l);
+        ctx.fillStyle = (app.calibrating || colorsPhase) && samples ? `rgb(${samples[r * N + c].map(Math.round).join(',')})` : colorOfLabel(l);
         ctx.globalAlpha = 0.6;
         const pad = cell * 0.18;
         roundRect(ctx, X + c * cell + pad, Y + r * cell + pad, cell - 2 * pad, cell - 2 * pad, cell * 0.12); ctx.fill();
@@ -293,7 +399,59 @@
     const noCube = app.mode === 'live' && app.autoFit && app.live.present === false;
     const el = $('scan-warn'); el.textContent = warn || (noCube ? 'キューブの面を枠いっぱいに合わせてください' : ''); el.classList.toggle('hidden', !(warn || noCube));
     // 自動読み取りの判定 (キューブが枠に入っていないときは数えない)
-    if (app.mode === 'live' && labels && samples) autoCaptureTick(labels, samples, !!warn || noCube);
+    if (app.mode === 'live' && labels && samples && !colorsPhase) autoCaptureTick(labels, samples, !!warn || noCube);
+  }
+  // 六角形テンプレートの描画 (斜めから 2 枚モード)
+  function drawIsoOverlay(ctx, src) {
+    const N = app.N, dr = displayRect(src);
+    const hex = isoHex(src);
+    const P = pt => [dr.x + pt[0] * dr.scale, dr.y + pt[1] * dr.scale];
+    let faces = null;
+    try { faces = sampleIso(src); } catch (e) { /* ignore */ }
+    let labels = null;
+    if (faces) { try { labels = liveLabels(null, faces); } catch (e) { /* ignore */ } }
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    const outline = ['T', 'Ru', 'Rd', 'Bt', 'Ld', 'Lu'].map(k => P(hex[k]));
+    ctx.beginPath(); outline.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.stroke();
+    const C = P(hex.C);
+    for (const k of ['T', 'Ld', 'Rd']) { const q = P(hex[k]); ctx.beginPath(); ctx.moveTo(C[0], C[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    for (const spec of CS.ISO_VIEWS[app.iso.idx].faces) {
+      const cells = CS.isoCells(hex, spec, N);
+      const o = hex[spec.o], ac = cells.ac, ar = cells.ar;
+      for (let i = 1; i < N; i++) {
+        let a = P([o[0] + ac[0] * i, o[1] + ac[1] * i]), b = P([o[0] + ac[0] * i + ar[0] * N, o[1] + ac[1] * i + ar[1] * N]);
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+        a = P([o[0] + ar[0] * i, o[1] + ar[1] * i]); b = P([o[0] + ar[0] * i + ac[0] * N, o[1] + ar[1] * i + ac[1] * N]);
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      }
+      const rad = Math.max(4, cells.size * dr.scale * 0.22);
+      cells.points.forEach((pt, idx) => {
+        const q = P(pt);
+        if (labels && labels[spec.face]) {
+          ctx.fillStyle = colorOfLabel(labels[spec.face][idx]); ctx.globalAlpha = 0.65;
+          roundRect(ctx, q[0] - rad, q[1] - rad, rad * 2, rad * 2, rad * 0.3); ctx.fill(); ctx.globalAlpha = 1;
+        }
+      });
+      // 面の記号
+      const cen = P([o[0] + (ac[0] + ar[0]) * N / 2, o[1] + (ac[1] + ar[1]) * N / 2]);
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(cen[0], cen[1], 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(CM.FACES[spec.face], cen[0], cen[1]);
+      ctx.textBaseline = 'alphabetic';
+    }
+    $('scan-warn').classList.add('hidden');
+  }
+  // 3 面分を確定
+  function captureIso() {
+    const src = source(); if (!src) { toast('カメラ映像か写真が必要です'); return; }
+    const faces = sampleIso(src);
+    for (const f in faces) app.samples[f] = faces[f];
+    const labels = liveLabels(null);
+    for (const f in labels) app.scans[f] = labels[f];
+    flash();
+    if (app.iso.idx === 1) { app.iso.idx = 2; $('btn-capture').textContent = 'この写真を取り込む（2/2）'; updateScanUI(); }
+    else finishScan();
   }
   function roundRect(ctx, x, y, w, h, r) {
     ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
@@ -369,14 +527,15 @@
     overlay.addEventListener('pointermove', e => {
       if (!drag) return; const src = source(); if (!src) return;
       const dr = displayRect(src);
-      app.squareOffset.x += (e.clientX - drag.x) / dr.scale; app.squareOffset.y += (e.clientY - drag.y) / dr.scale;
-      app.fitSquare = null;
+      if (app.scanPhase === 'iso') { app.iso.offset.x += (e.clientX - drag.x) / dr.scale; app.iso.offset.y += (e.clientY - drag.y) / dr.scale; }
+      else { app.squareOffset.x += (e.clientX - drag.x) / dr.scale; app.squareOffset.y += (e.clientY - drag.y) / dr.scale; app.fitSquare = null; }
       drag = { x: e.clientX, y: e.clientY };
       drawOverlay();
     });
     const end = () => { drag = null; };
     overlay.addEventListener('pointerup', end); overlay.addEventListener('pointercancel', end);
-    $('square-size').addEventListener('input', e => { app.squareFrac = e.target.value / 100; app.fitSquare = null; drawOverlay(); });
+    $('square-size').addEventListener('input', e => { if (app.scanPhase === 'iso') app.iso.w = 0.12 + (e.target.value / 100) * 0.33; else { app.squareFrac = e.target.value / 100; app.fitSquare = null; } drawOverlay(); });
+    $('iso-k').addEventListener('input', e => { app.iso.k = e.target.value / 100; drawOverlay(); });
   })();
 
   $('file-input').addEventListener('change', e => {
@@ -397,8 +556,10 @@
       app.mode = 'photo';
       video.classList.add('hidden'); photoCanvas.classList.remove('hidden'); $('camera-msg').classList.add('hidden');
       URL.revokeObjectURL(url);
+      // 写真を選んだら色の確認フェーズは省略 (読み取り後にまとめて判定する)
+      if (app.scanPhase === 'colors') setScanPhase(app.scanMode);
       startPreview();
-      toast('枠を面に合わせて「この面を読み取る」を押してください');
+      toast(app.scanPhase === 'iso' ? '六角形の枠を 3 面に合わせて「この写真を取り込む」を押してください' : '枠を面に合わせて「この面を読み取る」を押してください');
     };
     img.onerror = () => toast('画像を読み込めませんでした');
     img.src = url;
@@ -406,6 +567,11 @@
   });
 
   $('btn-capture').addEventListener('click', () => {
+    if (app.scanPhase === 'iso') {
+      captureIso();
+      if (app.mode === 'photo') { app.photoImage = null; photoCanvas.classList.add('hidden'); app.mode = 'none'; app.fitSquare = null; if (CS.CameraFeed.available() && feed) { feed.stop(); startCamera(); } else $('camera-msg').classList.remove('hidden'); }
+      return;
+    }
     const src = source();
     if (!src) { toast('カメラ映像か写真が必要です'); return; }
     const samples = sampleCurrent(src);
@@ -460,6 +626,17 @@
       for (const f of faces) app.scans[f] = res.labels.slice(f * N * N, (f + 1) * N * N);
       app.measured = res.measured;
       app.confidence = res.confidence;
+      app.ranked = res.ranked;
+      app.fixed = null;
+      // 実在しない状態なら、怪しいマスの入れ替えで直せるか試す
+      if (Analysis.validate(N, res.labels).error) {
+        const fx = Analysis.autoFix(N, res.labels, res.ranked, res.confidence);
+        if (fx.changed.length) {
+          for (const f of faces) app.scans[f] = fx.labels.slice(f * N * N, (f + 1) * N * N);
+          app.fixed = fx.changed.map(c => c.index);
+          setTimeout(() => toast(fx.error ? `${fx.changed.length} マスを修正しましたが、まだ合いません。点線のマスを確認してください。` : `${fx.changed.length} マスの色を自動で修正しました（点線のマス）。`, 4000), 300);
+        }
+      }
     }
     showReview();
   }
@@ -473,13 +650,11 @@
       s.addEventListener('click', () => { app.faceIdx = i; updateScanUI(); });
       steps.appendChild(s);
     });
-    $('hint-text').innerHTML = app.calibrating ? CALIB_HINT : HINTS[f];
+    $('hint-text').innerHTML = app.calibrating ? CALIB_HINT : (app.scanPhase === 'iso' ? ISO_HINTS[app.iso.idx] : HINTS[f]);
     // ヒント用 3D: 読み取った面は色付き、他はグレー
     const N = app.N; const st = new Uint8Array(6 * N * N).fill(255);
     for (const ff in app.scans) for (let i = 0; i < N * N; i++) st[ff * N * N + i] = app.scans[ff][i];
-    hintR.setBaseRot(window.Renderer.frontView(f, UP_FOR[f], true));
-    hintR.dimExcept = f;
-    hintR.setState(st);
+    if (hintR) { hintR.setBaseRot(window.Renderer.frontView(f, UP_FOR[f], true)); hintR.dimExcept = f; hintR.setState(st); }
     fillNet($('net-scan'), app.scans, false);
     $('btn-to-review').classList.toggle('hidden', !allScanned());
     drawOverlay();
@@ -517,6 +692,7 @@
       const l = scans[f] ? scans[f][i] : -1;
       b.style.background = colorOfLabel(l);
       b.classList.toggle('low', !!(editable && app.confidence && app.confidence[f * N * N + i] < 0.25));
+      b.classList.toggle('fixed', !!(editable && app.fixed && app.fixed.indexOf(f * N * N + i) >= 0));
     }
   }
 
@@ -556,6 +732,16 @@
     else { msg.textContent = '読み取り結果は正しい状態です。'; msg.classList.add('ok'); }
   }
   $('btn-back-scan').addEventListener('click', () => { showView('scan'); updateScanUI(); startCamera(); });
+  $('btn-autofix').addEventListener('click', () => {
+    const N = app.N; const flat = labelsFlat();
+    if (!Analysis.validate(N, flat).error) { toast('すでに正しい状態です'); return; }
+    const fx = Analysis.autoFix(N, flat, app.ranked, app.confidence);
+    if (!fx.changed.length) { toast('自動では直せませんでした。違うマスをタップして直してください。', 4000); return; }
+    for (let f = 0; f < 6; f++) app.scans[f] = fx.labels.slice(f * N * N, (f + 1) * N * N);
+    app.fixed = (app.fixed || []).concat(fx.changed.map(c => c.index));
+    fillNet($('net-review'), app.scans, true); updateCounts();
+    toast(fx.error ? `${fx.changed.length} マスを修正しましたが、まだ合いません。` : `${fx.changed.length} マスを修正しました。`, 3500);
+  });
   $('btn-solve').addEventListener('click', () => {
     const N = app.N; const flat = labelsFlat();
     const v = Analysis.validate(N, flat);

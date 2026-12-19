@@ -31,8 +31,9 @@
     <details class="help">
       <summary>使い方</summary>
       <ol>
-        <li>サイズを選び、キューブの面を枠に合わせてカメラに向けます。色が安定すると<strong>自動で読み取って次の面に進みます</strong>（ボタンを押す必要はありません）。持ち方を変えないのがコツです。</li>
-        <li>読み取り結果を確認し、違う色があればタップして直します。正しく解けた読み取りから、お使いのキューブの色を自動で覚えて次回の認識に使います。</li>
+        <li>サイズを選び、まず<strong>キューブをゆっくり回して 6 色すべてを映します</strong>。見つかった 6 色が表示されるので、名前が合っていることを確認して読み取りを始めます（違う名前はタップして付け替え）。</li>
+        <li>「1 面ずつ読む」では面を枠に合わせてカメラに向けると、色が安定したときに<strong>自動で読み取って次の面に進みます</strong>。持ち方を変えないのがコツです。「斜めから 2 枚で読む」では、斜め上から 1 枚と裏返して 1 枚の 2 回で 6 面を読みます。</li>
+        <li>読み取り結果を確認し、違う色があればタップして直します。色の枚数が合わないときは怪しいマスを自動で修正して点線で示します。確認した 6 色はお使いのキューブの色として覚えて、次回の認識に使います。</li>
         <li>「解法を計算」を押すと手順が表示され、3D アニメーションで 1 手ずつ再生できます。</li>
       </ol>
       <p class="note">記法: R=右面 L=左面 U=上面 D=下面 F=正面 B=後面。文字だけなら「その面を正面から見て時計回りに 90°」、「2」は 180°、「'」は反時計回り。4×4 では「Rw」が右の 2 層、「2R」が右から 2 層目だけを回します。</p>
@@ -44,6 +45,10 @@
   <section id="view-scan" class="view hidden">
     <div class="scan-grid">
       <div class="scan-left">
+        <div class="btnrow" id="scan-mode">
+          <button type="button" class="step seg current" data-mode="faces">1 面ずつ読む</button>
+          <button type="button" class="step seg" data-mode="iso">斜めから 2 枚で読む</button>
+        </div>
         <div class="camera-box" id="camera-box">
           <video id="video" playsinline muted></video>
           <canvas id="photo-canvas" class="hidden"></canvas>
@@ -54,19 +59,32 @@
         <div class="btnrow">
           <label class="check"><input type="checkbox" id="auto-capture" checked> 自動で読み取る</label>
           <button class="btn primary" id="btn-capture">この面を読み取る</button>
-          <label class="btn" for="file-input">写真を撮る / 選ぶ</label>
+          <label class="btn" for="file-input" id="file-label">写真を撮る / 選ぶ</label>
           <input type="file" id="file-input" accept="image/*" capture="environment" class="hidden">
           <button class="btn" id="btn-manual">手入力にする</button>
         </div>
         <div class="btnrow">
           <label class="range-label" for="square-size">枠の大きさ <input type="range" id="square-size" min="30" max="100" value="62"></label>
+          <label class="range-label hidden" id="iso-k-label" for="iso-k">傾き <input type="range" id="iso-k" min="40" max="100" value="80"></label>
           <button class="btn ghost" id="btn-redo-face">この面をやり直す</button>
           <button class="btn ghost hidden" id="btn-switch-cam">カメラ切替</button>
         </div>
       </div>
       <div class="scan-right">
+        <div class="color-check" id="color-check">
+          <h3>① 色の確認</h3>
+          <p class="note" id="color-check-text">キューブをゆっくり回して、6 色すべてを枠の中に映してください。</p>
+          <div class="swatches" id="swatches"></div>
+          <div class="progress"><i id="color-progress"></i></div>
+          <div class="rename-menu hidden" id="rename-menu"></div>
+          <div class="btnrow">
+            <button class="btn primary" id="btn-colors-ok" disabled>この 6 色で読み取りを始める</button>
+            <button class="btn" id="btn-colors-skip">見本色のまま始める</button>
+          </div>
+          <p class="note small">見つかった色は実際にカメラに映った色で表示されます。名前が違うときは、その色をタップして正しい名前を選んでください。</p>
+        </div>
         <div class="face-steps" id="face-steps"></div>
-        <div class="hint">
+        <div class="hint" id="hint-box">
           <canvas id="hint-canvas" width="220" height="220"></canvas>
           <div class="hint-text" id="hint-text"></div>
         </div>
@@ -89,7 +107,8 @@
         <div class="counts" id="counts"></div>
         <div class="msg" id="review-msg"></div>
         <div class="btnrow">
-          <button class="btn primary" id="btn-solve">解法を計算</button>
+          <button class="btn" id="btn-autofix">自動で修正を試す</button>
+      <button class="btn primary" id="btn-solve">解法を計算</button>
           <button class="btn" id="btn-back-scan">スキャンに戻る</button>
         </div>
       </div>
