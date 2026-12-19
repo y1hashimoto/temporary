@@ -31,8 +31,8 @@
     <details class="help">
       <summary>使い方</summary>
       <ol>
-        <li>サイズを選び、画面の案内に従って 6 面を順にカメラに向けます（持ち方を変えないのがコツです）。</li>
-        <li>読み取り結果を確認し、違う色があればタップして直します。</li>
+        <li>サイズを選び、キューブの面を枠に合わせてカメラに向けます。色が安定すると<strong>自動で読み取って次の面に進みます</strong>（ボタンを押す必要はありません）。持ち方を変えないのがコツです。</li>
+        <li>読み取り結果を確認し、違う色があればタップして直します。正しく解けた読み取りから、お使いのキューブの色を自動で覚えて次回の認識に使います。</li>
         <li>「解法を計算」を押すと手順が表示され、3D アニメーションで 1 手ずつ再生できます。</li>
       </ol>
       <p class="note">記法: R=右面 L=左面 U=上面 D=下面 F=正面 B=後面。文字だけなら「その面を正面から見て時計回りに 90°」、「2」は 180°、「'」は反時計回り。4×4 では「Rw」が右の 2 層、「2R」が右から 2 層目だけを回します。</p>
@@ -50,7 +50,9 @@
           <canvas id="overlay"></canvas>
           <div class="camera-msg hidden" id="camera-msg"></div>
         </div>
+        <p class="scan-warn hidden" id="scan-warn"></p>
         <div class="btnrow">
+          <label class="check"><input type="checkbox" id="auto-capture" checked> 自動で読み取る</label>
           <button class="btn primary" id="btn-capture">この面を読み取る</button>
           <label class="btn" for="file-input">写真を撮る / 選ぶ</label>
           <input type="file" id="file-input" accept="image/*" capture="environment" class="hidden">
