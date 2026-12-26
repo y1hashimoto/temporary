@@ -699,6 +699,7 @@
   // ---- 確認 ----
   function showReview() {
     showView('review');
+    $('btn-learn').classList.toggle('hidden', app.N === 4);
     buildNet($('net-review'), true);
     fillNet($('net-review'), app.scans, true);
     const pal = $('palette'); pal.innerHTML = '';
@@ -741,6 +742,14 @@
     app.fixed = (app.fixed || []).concat(fx.changed.map(c => c.index));
     fillNet($('net-review'), app.scans, true); updateCounts();
     toast(fx.error ? `${fx.changed.length} マスを修正しましたが、まだ合いません。` : `${fx.changed.length} マスを修正しました。`, 3500);
+  });
+  $('btn-learn').addEventListener('click', () => {
+    const N = app.N; const flat = [];
+    for (let f = 0; f < 6; f++) { const sc = app.scans[f]; for (let i = 0; i < N * N; i++) flat.push(sc ? sc[i] : 9); }
+    if (flat.some(v => v > 5)) { toast('先に 6 面すべての色をそろえてください'); return; }
+    const v = Analysis.validate(N, Uint8Array.from(flat));
+    if (v.error) { toast('実在しない状態です: ' + v.error, 4000); return; }
+    location.href = 'learn/index.html#n=' + N + '&s=' + flat.join('') + '&p=' + app.palette.map(h => h.replace('#', '')).join(',');
   });
   $('btn-solve').addEventListener('click', () => {
     const N = app.N; const flat = labelsFlat();

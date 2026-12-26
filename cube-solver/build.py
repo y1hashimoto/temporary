@@ -47,5 +47,25 @@ def main() -> None:
     print(f"wrote {DIST / 'index.html'} ({size/1024:.0f} KB)")
 
 
+def build_learn() -> None:
+    """learn/index.html (そろえかた教室) を 1 ファイル (dist/learn.html) にまとめる。"""
+    html = read("learn/index.html")
+    css = read("css/style.css") + "\n" + read("learn/learn.css")
+    html = re.sub(r'<link rel="stylesheet" href="\.\./css/style\.css">\s*<link rel="stylesheet" href="learn\.css">', lambda m: "<style>\n" + css + "\n</style>", html)
+    scripts = re.findall(r'<script src="([^"]+)"></script>', html)
+    inline = []
+    for p in scripts:
+        path = p[3:] if p.startswith("../") else "learn/" + p
+        inline.append("<script>\n" + escape_script(read(path)) + "\n</script>")
+    html = re.sub(r'(<script src="[^"]+"></script>\s*)+', lambda m: "\n".join(inline) + "\n", html, count=1)
+    # 単一ファイル版では解法アプリへのリンクを公開サイトに向ける
+    html = html.replace('href="../index.html"', 'href="https://y1hashimoto.github.io/temporary/"')
+    DIST.mkdir(exist_ok=True)
+    (DIST / "learn.html").write_text(html, encoding="utf-8")
+    size = (DIST / "learn.html").stat().st_size
+    print(f"wrote {DIST / 'learn.html'} ({size/1024:.0f} KB)")
+
+
 if __name__ == "__main__":
     main()
+    build_learn()
