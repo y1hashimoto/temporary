@@ -1,0 +1,1945 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>キューブ そろえかた教室</title>
+<meta name="claude:search" content="ルービックキューブ（3×3・2×2）を自分で揃えられるようになるための学習アプリ。どこに注目し、どんな中間目標を立て、どう動かすかを小学生向けに解説しながら、3D のキューブで 1 手ずつ練習する。">
+<meta name="theme-color" content="#1c2230">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+:root {
+  /* 落ち着いた濃紺の作業台に、キューブの色が映えるようにする。アクセントは黄色寄りの橙。 */
+  --bg: #f3f4f7;
+  --surface: #ffffff;
+  --surface-2: #e9ebf1;
+  --ink: #1c2230;
+  --ink-soft: #596170;
+  --line: #d3d7e0;
+  --accent: #e2731c;
+  --accent-ink: #ffffff;
+  --good: #1b8a4c;
+  --warn: #c0392b;
+  --font-body: "Noto Sans JP", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius: 12px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #151a24; --surface: #1c2230; --surface-2: #262e3f; --ink: #eef0f5; --ink-soft: #a9b0bf; --line: #39425a; --accent: #f08a2e; --accent-ink: #1c1206;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #151a24; --surface: #1c2230; --surface-2: #262e3f; --ink: #eef0f5; --ink-soft: #a9b0bf; --line: #39425a; --accent: #f08a2e; --accent-ink: #1c1206;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.6; -webkit-tap-highlight-color: transparent;
+  padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+h1, h2, h3 { text-wrap: balance; margin: 0 0 8px; line-height: 1.3; }
+h1 { font-size: 1.5rem; } h2 { font-size: 1.3rem; } h3 { font-size: 1.05rem; margin-top: 20px; }
+p { margin: 0 0 12px; }
+.lead { color: var(--ink-soft); }
+.note { color: var(--ink-soft); font-size: 0.9rem; }
+.small { font-size: 0.85rem; }
+.mono { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+.hidden { display: none !important; }
+
+.topbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+.topbar-title { flex: 1; font-weight: 700; text-align: center; }
+.iconbtn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-size: 1.1rem; cursor: pointer; }
+.iconbtn:focus-visible, .btn:focus-visible, .card:focus-visible, .sticker:focus-visible, .chip:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+.view { display: block; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin: 16px 0; }
+.card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; color: var(--ink); font-family: inherit; }
+.card:hover { border-color: var(--accent); }
+.card-canvas { width: 140px; height: 140px; }
+.card-title { font-size: 1.3rem; font-weight: 700; }
+.card-sub { font-size: 0.85rem; color: var(--ink-soft); text-align: center; }
+.help { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; }
+.help summary { cursor: pointer; font-weight: 500; }
+.help ol { padding-left: 20px; }
+.linkbtn { background: none; border: none; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; padding: 0; }
+
+.btn { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-weight: 500; cursor: pointer; min-height: 44px; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.ghost { background: transparent; }
+.btn.big { font-size: 1.3rem; min-width: 72px; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btnrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; align-items: center; }
+.btnrow.space { justify-content: space-between; }
+.range-label { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-soft); font-size: 0.9rem; }
+.range-label input { width: 140px; }
+
+/* スキャン */
+.scan-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 820px) { .scan-grid { grid-template-columns: 3fr 2fr; } }
+.camera-box { position: relative; width: 100%; aspect-ratio: 4 / 3; background: #0b0d12; border-radius: var(--radius); overflow: hidden; }
+.camera-box video, .camera-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#overlay { touch-action: none; }
+.camera-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; color: #fff; background: rgba(0,0,0,0.55); font-size: 0.95rem; }
+.face-steps { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.step { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 0.85rem; background: var(--surface); color: var(--ink-soft); }
+.step.done { background: var(--good); color: #fff; border-color: var(--good); }
+.step.seg { cursor: pointer; font: inherit; font-size: 0.9rem; padding: 6px 14px; }
+.step.current { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.hint { display: flex; gap: 12px; align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; }
+#hint-canvas { width: 150px; height: 150px; flex: none; }
+.hint-text { font-size: 0.95rem; }
+.hint-text strong { color: var(--accent); }
+
+/* 展開図 */
+.net { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; max-width: 520px; width: 100%; margin: 12px auto; }
+.net.small { max-width: 320px; }
+.face { display: grid; gap: 2px; background: var(--line); padding: 2px; border-radius: 6px; position: relative; align-self: start; }
+.face .face-label { position: absolute; left: 4px; top: 2px; font-size: 0.7rem; color: #000; opacity: 0.6; pointer-events: none; z-index: 1; }
+.face[data-f="0"] { grid-column: 2; grid-row: 1; }
+.face[data-f="4"] { grid-column: 1; grid-row: 2; }
+.face[data-f="2"] { grid-column: 2; grid-row: 2; }
+.face[data-f="1"] { grid-column: 3; grid-row: 2; }
+.face[data-f="5"] { grid-column: 4; grid-row: 2; }
+.face[data-f="3"] { grid-column: 2; grid-row: 3; }
+.sticker { border: none; border-radius: 3px; background: #8b8f98; cursor: pointer; padding: 0; min-width: 0; min-height: 0; width: 100%; aspect-ratio: 1; display: block; }
+.sticker.low { box-shadow: inset 0 0 0 2px var(--warn); }
+.palette { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.chip { width: 44px; height: 44px; border-radius: 10px; border: 2px solid var(--line); cursor: pointer; position: relative; }
+.chip.selected { border-color: var(--ink); box-shadow: 0 0 0 3px var(--accent); }
+.chip span { position: absolute; bottom: -18px; left: 0; right: 0; text-align: center; font-size: 0.7rem; color: var(--ink-soft); }
+.counts { display: flex; gap: 10px; flex-wrap: wrap; margin: 24px 0 8px; font-size: 0.9rem; }
+.counts .c { display: inline-flex; align-items: center; gap: 4px; }
+.counts .c i { width: 14px; height: 14px; border-radius: 3px; display: inline-block; border: 1px solid rgba(0,0,0,0.2); }
+.counts .c.bad { color: var(--warn); font-weight: 700; }
+.msg { min-height: 24px; color: var(--warn); font-weight: 500; }
+.msg.ok { color: var(--good); }
+.review-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 820px) { .review-grid { grid-template-columns: 3fr 2fr; } }
+
+/* 解法 */
+.solve-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 820px) { .solve-grid { grid-template-columns: 3fr 2fr; } }
+#solve-canvas { width: 100%; aspect-ratio: 4 / 3; max-height: 60vh; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); display: block; }
+.now { display: flex; align-items: baseline; gap: 14px; margin: 10px 0 4px; }
+.now-move { font-size: 2.2rem; font-weight: 700; min-width: 2.5em; font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; }
+.now-desc { color: var(--ink-soft); }
+.controls { display: flex; gap: 8px; justify-content: center; margin: 6px 0; }
+.progress { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; }
+.progress .bar { height: 100%; width: 0; background: var(--accent); transition: width 0.2s; }
+.phases { display: flex; flex-direction: column; gap: 10px; max-height: 60vh; overflow-y: auto; padding-right: 4px; }
+.phase { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; }
+.phase h4 { margin: 0 0 6px; font-size: 0.95rem; display: flex; justify-content: space-between; }
+.phase h4 span { color: var(--ink-soft); font-weight: 400; }
+.moves { display: flex; flex-wrap: wrap; gap: 4px; }
+.mv { font-family: ui-monospace, Menlo, monospace; font-size: 0.9rem; padding: 2px 7px; border-radius: 6px; background: var(--surface-2); border: 1px solid transparent; cursor: pointer; color: var(--ink); }
+.mv.done { opacity: 0.45; }
+.mv.current { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.phase.current { border-color: var(--accent); }
+
+.palette-edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.palette-edit label { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+.palette-edit input[type="color"] { width: 44px; height: 34px; border: none; background: none; }
+
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; z-index: 20; max-width: 90vw; }
+@media (prefers-reduced-motion: reduce) { .progress .bar { transition: none; } }
+
+.scan-warn { margin: 8px 0 0; padding: 6px 10px; border-radius: 8px; background: #fff3cd; color: #7a5a00; font-size: 0.9rem; }
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: 0.95rem; padding: 6px 4px; }
+.check input { width: 20px; height: 20px; }
+.camera-box.flash::after { content: ''; position: absolute; inset: 0; background: #fff; animation: flash 0.35s ease-out forwards; pointer-events: none; }
+@keyframes flash { from { opacity: 0.8; } to { opacity: 0; } }
+
+.color-check { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-bottom: 12px; }
+.color-check h3 { margin: 0 0 6px; }
+.swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0; }
+.swatch { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; border: 1px dashed var(--line); background: transparent; color: var(--ink-soft); font: inherit; text-align: left; }
+.swatch i { width: 34px; height: 34px; border-radius: 8px; border: 1px solid rgba(0,0,0,0.15); display: inline-block; background-image: linear-gradient(45deg, #eee 25%, transparent 25%, transparent 75%, #eee 75%), linear-gradient(45deg, #eee 25%, transparent 25%, transparent 75%, #eee 75%); background-size: 10px 10px; background-position: 0 0, 5px 5px; }
+.swatch.found { border-style: solid; color: var(--ink); cursor: pointer; }
+.swatch.found i { background-image: none; }
+.swatch b { margin-left: auto; color: var(--good); }
+.progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.progress i { display: block; height: 100%; width: 0; background: var(--good); transition: width 0.2s; }
+.rename-menu { margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.sticker.fixed { outline: 3px dashed var(--accent); outline-offset: -3px; }
+
+/* そろえかた教室: 子ども向けに文字と部品を大きめに */
+body { font-size: 17px; }
+h1 { font-size: 1.5rem; }
+h2 { font-size: 1.15rem; margin: 20px 0 8px; }
+.lead.big { font-size: 1.05rem; line-height: 1.8; }
+.iconbtn.link { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.steps-list { padding-left: 1.4em; margin: 0; }
+.steps-list li { margin: 6px 0; }
+.steps-list li strong { color: var(--accent); }
+.steps-list li .goal { color: var(--ink-soft); font-size: 0.95em; }
+
+.progress-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }
+.progress-steps .step { font-size: 0.9rem; }
+
+.lesson-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 820px) { .lesson-grid { grid-template-columns: minmax(300px, 420px) 1fr; align-items: start; } }
+.cube-pane { position: sticky; top: 56px; }
+@media (max-width: 819px) { .cube-pane { position: static; } }
+.cube-canvas { width: 100%; aspect-ratio: 1 / 1; max-height: 420px; display: block; border-radius: var(--radius); background: var(--surface-2); touch-action: none; }
+.frame-info { display: flex; gap: 14px; justify-content: center; margin: 8px 0 0; font-size: 0.95rem; color: var(--ink-soft); }
+.frame-info i { display: inline-block; width: 1em; height: 1em; border-radius: 3px; vertical-align: -2px; margin-left: 4px; border: 1px solid rgba(0,0,0,0.2); }
+.btnrow.center { justify-content: center; }
+
+.manual-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.manual-grid .mbtn { padding: 6px 2px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; line-height: 1.2; min-height: 54px; }
+.manual-grid .mbtn b { font-size: 1.2rem; }
+.manual-grid .mbtn small { font-size: 0.72rem; color: var(--ink-soft); }
+.manual-grid .mbtn.rot { background: var(--surface-2); }
+
+.step-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.step-title { font-size: 1.25rem; font-weight: 700; }
+.step-case { color: var(--accent); font-weight: 700; margin: 2px 0 8px; min-height: 1.2em; }
+.step-row { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; }
+.tag { flex: none; font-size: 0.78rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--ink-soft); margin-top: 3px; }
+.tag.goal { background: #ffe9b0; color: #6b4a00; }
+details.tech { margin-top: 6px; }
+details.tech summary { cursor: pointer; color: var(--ink-soft); }
+details.tech p { margin: 6px 0 0; }
+
+.phrases { margin: 12px 0; display: flex; flex-direction: column; gap: 8px; }
+.phrase { padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); opacity: 0.55; }
+.phrase.current { opacity: 1; border-color: var(--accent); box-shadow: 0 0 0 2px rgba(226,115,28,0.25); }
+.phrase.done { opacity: 0.8; }
+.phrase .ptext { line-height: 1.7; }
+.phrase .ptext .n { display: inline-block; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--surface-2); text-align: center; line-height: 1.6em; font-size: 0.85em; margin-right: 6px; font-weight: 700; }
+.phrase.done .ptext .n { background: var(--good); color: #fff; }
+.phrase.current .ptext .n { background: var(--accent); color: var(--accent-ink); }
+.moves { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.mv { display: inline-flex; flex-direction: column; align-items: center; min-width: 46px; padding: 4px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); font-weight: 700; font-size: 1.05rem; line-height: 1.2; }
+.mv small { font-weight: 400; font-size: 0.68rem; color: var(--ink-soft); white-space: nowrap; }
+.mv.done { opacity: 0.45; }
+.mv.now { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.mv.now small { color: var(--accent-ink); }
+.mv.rot { border-style: dashed; }
+
+.controls { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; }
+.speed { display: flex; align-items: center; gap: 10px; justify-content: center; font-size: 0.9rem; color: var(--ink-soft); }
+.speed input { width: 160px; }
+
+.done-card { margin-top: 12px; background: #e8f7ee; border: 1px solid var(--good); border-radius: var(--radius); padding: 14px; text-align: center; }
+.done-big { font-size: 1.3rem; font-weight: 700; color: var(--good); }
+.scramble-box { margin-top: 12px; }
+.scramble-box summary { cursor: pointer; }
+
+.alg-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.alg-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
+.alg-card h3 { margin: 0 0 4px; font-size: 1.1rem; }
+.alg-card .alg-canvas { width: 100%; aspect-ratio: 4 / 3; display: block; background: var(--surface-2); border-radius: 10px; margin: 8px 0; }
+.alg-card .desc { color: var(--ink-soft); font-size: 0.95rem; }
+
+</style>
+</head>
+<body>
+<header class="topbar">
+  <button class="iconbtn" id="btn-home" title="ホーム" aria-label="ホーム">⌂</button>
+  <div class="topbar-title" id="topbar-title">キューブ そろえかた教室</div>
+  <a class="iconbtn link" href="https://y1hashimoto.github.io/temporary/" title="解法アプリへ" aria-label="解法アプリへ">⇄</a>
+</header>
+
+<main id="main">
+  <!-- ホーム -->
+  <section id="view-home" class="view">
+    <h1>自分で そろえられるように なろう！</h1>
+    <p class="lead big">キューブは、いっぺんにぜんぶ そろえようとしなくて だいじょうぶ。<br>小さなゴールを 1 つずつ クリアしていけば、だれでも そろえられるよ。</p>
+    <h2>どのキューブで れんしゅうする？</h2>
+    <div class="cards">
+      <button class="card" data-n="3"><canvas class="card-canvas" width="140" height="140"></canvas><div class="card-title">3×3</div><div class="card-sub">8 つのステップで そろえる</div></button>
+      <button class="card" data-n="2"><canvas class="card-canvas" width="140" height="140"></canvas><div class="card-title">2×2</div><div class="card-sub">3 つのステップで そろえる</div></button>
+    </div>
+    <div class="btnrow">
+      <button class="btn primary big" id="btn-start-random">バラバラにして れんしゅう</button>
+      <button class="btn" id="btn-start-solved">そろった状態から（わざの れんしゅう）</button>
+      <button class="btn" id="btn-algs">わざカードを見る</button>
+    </div>
+    <p class="note">本物のキューブで やりたいときは、<a href="https://y1hashimoto.github.io/temporary/">解法アプリ</a>でキューブの色を読み取ってから、「このキューブで そろえかたを学ぶ」ボタンを押してね。</p>
+    <h2>そろえるまでの ステップ</h2>
+    <ol class="steps-list" id="steps-overview"></ol>
+  </section>
+
+  <!-- レッスン -->
+  <section id="view-lesson" class="view hidden">
+    <div class="progress-steps" id="progress"></div>
+    <div class="lesson-grid">
+      <div class="cube-pane">
+        <canvas id="cube-canvas" class="cube-canvas"></canvas>
+        <div class="frame-info" id="frame-info"></div>
+        <div class="btnrow center">
+          <button class="btn" id="btn-view-reset">見る向きをもどす</button>
+          <button class="btn" id="btn-toggle-manual">じぶんで回す</button>
+        </div>
+        <div class="manual hidden" id="manual">
+          <p class="note">ボタンを押すと、画面のキューブがその手で回るよ（本物も同じように回してね）。</p>
+          <div class="manual-grid" id="manual-grid"></div>
+        </div>
+      </div>
+      <div class="lesson-pane">
+        <div class="step-card">
+          <div class="step-title" id="step-title"></div>
+          <div class="step-case" id="step-case"></div>
+          <div class="step-row"><span class="tag">ちゅうもく</span><span id="step-focus"></span></div>
+          <div class="step-row"><span class="tag goal">ゴール</span><span id="step-goal"></span></div>
+          <details class="tech"><summary>コツ</summary><p id="step-tech"></p></details>
+        </div>
+        <div class="phrases" id="phrases"></div>
+        <div class="controls">
+          <div class="btnrow center">
+            <button class="btn" id="btn-undo" title="1 手もどす">↶ もどす</button>
+            <button class="btn primary big" id="btn-step">1 手 すすむ ▶</button>
+            <button class="btn" id="btn-auto">じどうで見る ▶▶</button>
+          </div>
+          <label class="speed"><span>はやさ</span><input type="range" id="speed" min="1" max="10" value="5"></label>
+        </div>
+        <div class="done-card hidden" id="done-card">
+          <div class="done-big">🎉 ぜんぶ そろった！ おめでとう！</div>
+          <p>いまの手順を、本物のキューブでも やってみよう。くり返すうちに、わざを おぼえられるよ。</p>
+          <div class="btnrow center">
+            <button class="btn primary" id="btn-again">もう一回 れんしゅう</button>
+            <button class="btn" id="btn-done-home">ホームへ</button>
+          </div>
+        </div>
+        <details class="scramble-box hidden" id="scramble-box">
+          <summary>本物のキューブも 同じ形にするには</summary>
+          <p>そろったキューブを、<strong>白を上、<span id="scramble-front"></span>を前</strong>にして持ち、この順番に回してね。</p>
+          <div class="moves" id="scramble-moves"></div>
+        </details>
+        <div class="btnrow">
+          <button class="btn ghost" id="btn-restart">このもんだいを さいしょから</button>
+          <button class="btn ghost" id="btn-new">あたらしい もんだい</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- わざカード -->
+  <section id="view-algs" class="view hidden">
+    <h1>わざカード</h1>
+    <p class="lead">文字の読みかた: <strong>R</strong>=右 <strong>L</strong>=左 <strong>U</strong>=上 <strong>D</strong>=下 <strong>F</strong>=前 <strong>B</strong>=うしろ。文字だけなら「その面を見て時計回りに 1 回」、<strong>'</strong> がついたら反時計回り、<strong>2</strong> は半回転。</p>
+    <div class="alg-cards" id="alg-cards"></div>
+    <div class="btnrow"><button class="btn" id="btn-algs-home">ホームへ</button></div>
+  </section>
+</main>
+<div class="toast hidden" id="toast"></div>
+
+<script>
+/*
+ * cubemodel.js - 汎用 N×N×N キューブモデル（2×2 / 3×3 / 4×4 共通）
+ *
+ * 面の番号:  U=0  R=1  F=2  D=3  L=4  B=5
+ * ステッカー(facelet)番号: face*N*N + row*N + col
+ *   各面の row/col の向きは Kociemba / cubejs と同じ展開図の向き:
+ *     U: 上から見て B が上, L が左     R: 右から見て U が上, F が左
+ *     F: 正面から見て U が上, L が左   D: 下から見て F が上, L が左
+ *     L: 左から見て U が上, B が左     B: 後ろから見て U が上, R が左
+ * 3D 座標系: x→R, y→U, z→F (右手系)。キュービー座標は 2 倍した整数で持つ。
+ */
+(function (root) {
+  'use strict';
+
+  const FACES = ['U', 'R', 'F', 'D', 'L', 'B'];
+  const NORMALS = [
+    [0, 1, 0],  // U
+    [1, 0, 0],  // R
+    [0, 0, 1],  // F
+    [0, -1, 0], // D
+    [-1, 0, 0], // L
+    [0, 0, -1], // B
+  ];
+
+  const cache = {};
+
+  function cross(a, b) {
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  }
+  function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+  // 面 f の法線方向から見て時計回りに 90° 回す回転（ベクトル用, 成分は整数）
+  function rotCW(n, v) {
+    // v' = -(n × v) + n (n·v)
+    const c = cross(n, v);
+    const d = dot(n, v);
+    return [-c[0] + n[0] * d, -c[1] + n[1] * d, -c[2] + n[2] * d];
+  }
+
+  function key(p, n) {
+    return p[0] + ',' + p[1] + ',' + p[2] + '|' + n[0] + ',' + n[1] + ',' + n[2];
+  }
+
+  // 幾何情報を構築
+  function geometry(N) {
+    if (cache[N]) return cache[N];
+    const count = 6 * N * N;
+    const M = N - 1; // 2倍座標での最大値 (= 2*(N-1)/2)
+    const pos = new Array(count);  // キュービー中心座標 (2倍)
+    const nrm = new Array(count);  // 法線
+    const face = new Uint8Array(count);
+    const row = new Uint8Array(count);
+    const col = new Uint8Array(count);
+    const lookup = new Map();
+    for (let f = 0; f < 6; f++) {
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          const i = f * N * N + r * N + c;
+          let p;
+          // 2倍座標: a = 2c-(N-1), b = 2r-(N-1)
+          const a = 2 * c - M, b = 2 * r - M;
+          switch (f) {
+            case 0: p = [a, M, b]; break;          // U: x=col, z=row(B→F)
+            case 1: p = [M, -b, -a]; break;        // R: z=-col(F→B), y=-row
+            case 2: p = [a, -b, M]; break;         // F
+            case 3: p = [a, -M, -b]; break;        // D: z=-row (F→B)
+            case 4: p = [-M, -b, a]; break;        // L: z=col (B→F)
+            case 5: p = [-a, -b, -M]; break;       // B: x=-col (R→L)
+          }
+          pos[i] = p; nrm[i] = NORMALS[f]; face[i] = f; row[i] = r; col[i] = c;
+          lookup.set(key(p, NORMALS[f]), i);
+        }
+      }
+    }
+    // 1層だけ時計回りに回す置換 layerPerm[f][d] : perm[i] = 移動先
+    const layerPerm = [];
+    for (let f = 0; f < 6; f++) {
+      layerPerm[f] = [];
+      const n = NORMALS[f];
+      const axis = n[0] !== 0 ? 0 : (n[1] !== 0 ? 1 : 2);
+      const sign = n[axis];
+      for (let d = 0; d < N; d++) {
+        const coord = sign * (M - 2 * d);
+        const perm = new Uint16Array(count);
+        for (let i = 0; i < count; i++) {
+          if (pos[i][axis] === coord) {
+            const p2 = rotCW(n, pos[i]);
+            const n2 = rotCW(n, nrm[i]);
+            const j = lookup.get(key(p2, n2));
+            if (j === undefined) throw new Error('geometry error');
+            perm[i] = j;
+          } else perm[i] = i;
+        }
+        layerPerm[f][d] = perm;
+      }
+    }
+    const g = { N, count, pos, nrm, face, row, col, layerPerm, lookup, moveCache: new Map() };
+    g.pieces = analyzePieces(g);
+    cache[N] = g;
+    return g;
+  }
+
+  // ピース解析: コーナー / エッジ(ウィング) / センター
+  function analyzePieces(g) {
+    const { N, count, pos, nrm } = g;
+    const M = N - 1;
+    const byCubie = new Map();
+    for (let i = 0; i < count; i++) {
+      const k = pos[i].join(',');
+      if (!byCubie.has(k)) byCubie.set(k, []);
+      byCubie.get(k).push(i);
+    }
+    const corners = [], edges = [], centers = [];
+    for (const [k, fl] of byCubie) {
+      const p = pos[fl[0]];
+      const onFace = fl.length;
+      if (onFace === 3) {
+        // U/D ステッカーを先頭に、外から見て時計回りに並べる
+        let a = fl.find(i => nrm[i][1] !== 0);
+        const rest = fl.filter(i => i !== a);
+        let b = rest[0], c = rest[1];
+        if (dot(cross(nrm[a], nrm[b]), p) > 0) { const t = b; b = c; c = t; }
+        corners.push({ facelets: [a, b, c], pos: p });
+      } else if (onFace === 2) {
+        edges.push({ facelets: fl.slice(), pos: p });
+      } else if (onFace === 1) {
+        centers.push(fl[0]);
+      }
+    }
+    // 安定した並び順にする
+    const sortKey = o => o.pos.join(',');
+    corners.sort((x, y) => sortKey(x) < sortKey(y) ? -1 : 1);
+    edges.sort((x, y) => sortKey(x) < sortKey(y) ? -1 : 1);
+    centers.sort((x, y) => x - y);
+    // エッジの並び: 同じ「エッジ位置(2面の組)」ごとにまとめる
+    for (const e of edges) {
+      const fa = g.face[e.facelets[0]], fb = g.face[e.facelets[1]];
+      e.faces = [fa, fb].sort((x, y) => x - y);
+      // facelets を faces の順に並べ替え
+      if (g.face[e.facelets[0]] !== e.faces[0]) e.facelets.reverse();
+      // エッジ軸方向の位置 t = p · (n_a × n_b)  (a<b の順)
+      const d = cross(nrm[e.facelets[0]], nrm[e.facelets[1]]);
+      e.t = dot(p3(e), d);
+      function p3(ed) { return ed.pos; }
+      // 4×4 ではウィングのキラリティ (t の符号) が piece の種類になる
+      e.chir = e.t > 0 ? 1 : (e.t < 0 ? -1 : 0);
+      // 位置ラベル (例 "UF") とエッジ位置 id
+      e.name = FACES[e.faces[0]] + FACES[e.faces[1]];
+    }
+    for (const c of corners) {
+      c.faces = c.facelets.map(i => g.face[i]);
+      c.name = c.faces.map(f => FACES[f]).join('');
+    }
+    return { corners, edges, centers };
+  }
+
+  // ---- 手順(ムーブ)の表現 ----
+  // move = { face: 0..5, layers: [depth...], amount: 1|2|3 }  amount は時計回り 90° の回数
+  // 記法:  R  R2  R'  Rw  Rw2  Rw'  2R (内側1層のみ)  3Rw(3層)  x y z (全体回転)
+  const MOVE_RE = /^(\d*)([URFDLBurfdlbxyz])(w?)(2|'|3)?$/;
+  const ROT_FACE = { x: 1, y: 0, z: 2 };
+
+  function parseMove(str, N) {
+    const m = MOVE_RE.exec(str.trim());
+    if (!m) throw new Error('不正な手順: ' + str);
+    let num = m[1] ? parseInt(m[1], 10) : 0;
+    let ch = m[2];
+    let wide = m[3] === 'w';
+    let amount = m[4] === '2' ? 2 : (m[4] === "'" || m[4] === '3') ? 3 : 1;
+    let layers;
+    let face;
+    if ('xyz'.indexOf(ch) >= 0) {
+      face = ROT_FACE[ch];
+      layers = []; for (let d = 0; d < N; d++) layers.push(d);
+      return { face, layers, amount, rotation: true, name: str.trim() };
+    }
+    if (ch === ch.toLowerCase()) { // 小文字 = wide (SiGN)
+      ch = ch.toUpperCase(); wide = true;
+    }
+    face = FACES.indexOf(ch);
+    if (wide) {
+      const n = num || 2;
+      layers = []; for (let d = 0; d < n; d++) layers.push(d);
+    } else if (num > 1) {
+      layers = [num - 1];
+    } else layers = [0];
+    return { face, layers, amount, name: str.trim() };
+  }
+
+  function moveName(mv) {
+    if (mv.rotation) {
+      const r = ['y', 'x', 'z'][mv.face];
+      return r + (mv.amount === 2 ? '2' : mv.amount === 3 ? "'" : '');
+    }
+    let s = '';
+    const L = mv.layers;
+    if (L.length === 1) {
+      s = (L[0] === 0 ? '' : (L[0] + 1)) + FACES[mv.face];
+    } else {
+      s = (L.length === 2 ? '' : L.length) + FACES[mv.face] + 'w';
+    }
+    return s + (mv.amount === 2 ? '2' : mv.amount === 3 ? "'" : '');
+  }
+
+  function identity(count) {
+    const p = new Uint16Array(count);
+    for (let i = 0; i < count; i++) p[i] = i;
+    return p;
+  }
+  function composePerm(a, b) { // 先に a, 次に b
+    const c = new Uint16Array(a.length);
+    for (let i = 0; i < a.length; i++) c[i] = b[a[i]];
+    return c;
+  }
+  function movePerm(N, mv) {
+    const g = geometry(N);
+    const k = mv.face + ':' + mv.layers.join('.') + ':' + mv.amount;
+    let p = g.moveCache.get(k);
+    if (p) return p;
+    let q = identity(g.count);
+    for (const d of mv.layers) {
+      for (let a = 0; a < mv.amount; a++) q = composePerm(q, g.layerPerm[mv.face][d]);
+    }
+    g.moveCache.set(k, q);
+    return q;
+  }
+  function applyPerm(state, perm) {
+    const out = new Uint8Array(state.length);
+    for (let i = 0; i < state.length; i++) out[perm[i]] = state[i];
+    return out;
+  }
+  function applyMoves(N, state, moves) {
+    let s = state;
+    for (const m of moves) {
+      const mv = typeof m === 'string' ? parseMove(m, N) : m;
+      s = applyPerm(s, movePerm(N, mv));
+    }
+    return s;
+  }
+  function parseAlg(str, N) {
+    return str.trim().split(/\s+/).filter(Boolean).map(t => parseMove(t, N));
+  }
+  function solvedState(N) {
+    const s = new Uint8Array(6 * N * N);
+    for (let i = 0; i < s.length; i++) s[i] = Math.floor(i / (N * N));
+    return s;
+  }
+  function isSolved(state, N) {
+    for (let f = 0; f < 6; f++) {
+      const c = state[f * N * N];
+      for (let i = 1; i < N * N; i++) if (state[f * N * N + i] !== c) return false;
+    }
+    return true;
+  }
+  function invertMoves(moves) {
+    return moves.slice().reverse().map(m => ({ face: m.face, layers: m.layers, amount: (4 - m.amount) % 4 || 0, rotation: m.rotation }))
+      .filter(m => m.amount !== 0);
+  }
+  // 同じ層の連続する手を結合 (R R → R2, R R' → 消去)
+  function simplify(moves) {
+    const out = [];
+    for (const m of moves) {
+      const last = out[out.length - 1];
+      if (last && last.face === m.face && last.layers.join() === m.layers.join() && !last.rotation && !m.rotation) {
+        const a = (last.amount + m.amount) % 4;
+        out.pop();
+        if (a !== 0) out.push({ face: m.face, layers: m.layers, amount: a });
+      } else out.push({ face: m.face, layers: m.layers, amount: m.amount, rotation: m.rotation });
+    }
+    // 2 回繰り返して連鎖的な消去にも対応
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (let i = 0; i + 1 < out.length; i++) {
+        const a = out[i], b = out[i + 1];
+        if (a.face === b.face && a.layers.join() === b.layers.join() && !a.rotation && !b.rotation) {
+          const am = (a.amount + b.amount) % 4;
+          out.splice(i, 2);
+          if (am !== 0) out.splice(i, 0, { face: a.face, layers: a.layers, amount: am });
+          changed = true; break;
+        }
+      }
+    }
+    return out;
+  }
+  function algToString(moves) { return moves.map(moveName).join(' '); }
+
+  // 乱数スクランブル (テスト用)
+  function randomScramble(N, len, rng) {
+    rng = rng || Math.random;
+    const moves = [];
+    let lastFace = -1;
+    for (let i = 0; i < len; i++) {
+      let f;
+      do { f = Math.floor(rng() * 6); } while (f === lastFace);
+      lastFace = f;
+      const amount = 1 + Math.floor(rng() * 3);
+      let layers = [0];
+      if (N >= 4 && rng() < 0.4) layers = [0, 1];
+      moves.push({ face: f, layers, amount });
+    }
+    return moves;
+  }
+
+  const CubeModel = {
+    FACES, NORMALS, geometry, parseMove, parseAlg, moveName, movePerm, applyPerm, applyMoves,
+    solvedState, isSolved, invertMoves, simplify, algToString, randomScramble, composePerm, identity,
+    cross, dot,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = CubeModel;
+  else root.CubeModel = CubeModel;
+})(typeof self !== 'undefined' ? self : globalThis);
+
+</script>
+<script>
+/*
+ * analysis.js - スキャン結果(色ラベル)の解析・検証・配色スキームの決定
+ *
+ * 入力の state は facelet ごとの「色ラベル」(0..5) の配列。
+ * ラベルは任意だが、解法計算では「面番号 (U=0,R=1,F=2,D=3,L=4,B=5)」に
+ * 揃えた状態を使うので、ラベル→面 の対応 (scheme) を決めて relabel する。
+ */
+(function (root) {
+  'use strict';
+  const CM = root.CubeModel || (typeof require !== 'undefined' ? require('./cubemodel.js') : null);
+  const FACES = CM.FACES;
+  const OPP = [3, 4, 5, 0, 1, 2];
+
+  // 各コーナー位置の色 (時計回り, 先頭は U/D 面側)
+  function cornerColors(N, state) {
+    const g = CM.geometry(N);
+    return g.pieces.corners.map(c => ({ slot: c, colors: c.facelets.map(i => state[i]) }));
+  }
+
+  // コーナーの色情報から「どの色がどの色の反対か」と「向き(右手系)」を決める。
+  // anchor: { d, b, l } ... DBL 位置のコーナーが持つ色を D, B, L に割り当てる
+  function deriveScheme(N, state) {
+    const corners = cornerColors(N, state);
+    const labels = new Set(state);
+    if (labels.size !== 6) return { error: '色は 6 種類ちょうど必要です（現在 ' + labels.size + ' 種類）。' };
+    // 隣接関係
+    const adj = {};
+    for (const l of labels) adj[l] = new Set();
+    for (const c of corners) {
+      const [a, b, d] = c.colors;
+      if (a === b || b === d || a === d) return { error: '同じ色が 2 つ以上あるコーナーがあります。読み取りを修正してください。' };
+      adj[a].add(b); adj[a].add(d); adj[b].add(a); adj[b].add(d); adj[d].add(a); adj[d].add(b);
+    }
+    const opp = {};
+    for (const l of labels) {
+      const others = [...labels].filter(x => x !== l && !adj[l].has(x));
+      if (others.length !== 1) return { error: '色の組み合わせが実際のキューブと合いません（反対の面の色が決められません）。コーナーの色を確認してください。' };
+      opp[l] = others[0];
+    }
+    // DBL 位置のコーナーを基準にする
+    const dbl = corners.find(c => c.slot.name === 'DBL');
+    const dColor = dbl.colors[0];
+    // 時計回り [D, B, L] の順 (DBL コーナーの facelets は [D面, 次, 次] の時計回り)
+    const faces = dbl.slot.faces; // 例 [3,5,4] = D,B,L の並び (時計回り)
+    const map = {};
+    for (let k = 0; k < 3; k++) {
+      map[dbl.colors[k]] = faces[k];
+      map[opp[dbl.colors[k]]] = OPP[faces[k]];
+    }
+    if (Object.keys(map).length !== 6) return { error: '配色の決定に失敗しました。' };
+    return { map, opp };
+  }
+
+  // 3×3 はセンターの色でスキームを決める
+  function schemeFromCenters(state) {
+    const map = {};
+    for (let f = 0; f < 6; f++) {
+      const c = state[f * 9 + 4];
+      if (map[c] !== undefined) return { error: 'センターの色が重複しています（' + FACES[map[c]] + ' 面と ' + FACES[f] + ' 面）。' };
+      map[c] = f;
+    }
+    return { map };
+  }
+
+  function relabel(state, map) {
+    const out = new Uint8Array(state.length);
+    for (let i = 0; i < state.length; i++) {
+      const f = map[state[i]];
+      if (f === undefined) throw new Error('relabel: unknown label ' + state[i]);
+      out[i] = f;
+    }
+    return out;
+  }
+
+  function countCheck(N, state) {
+    const cnt = new Array(6).fill(0);
+    for (const v of state) cnt[v]++;
+    const bad = [];
+    for (let i = 0; i < 6; i++) if (cnt[i] !== N * N) bad.push(i);
+    return { cnt, bad };
+  }
+
+  // コーナーの置換・向きを求める (state は面番号ラベル)
+  function cornerPermOri(N, state) {
+    const g = CM.geometry(N);
+    const corners = g.pieces.corners;
+    const byName = {};
+    corners.forEach((c, idx) => { byName[c.faces.slice().sort().join(',')] = idx; });
+    const cp = [], co = [];
+    for (const c of corners) {
+      const cols = c.facelets.map(i => state[i]);
+      const key = cols.slice().sort().join(',');
+      const pid = byName[key];
+      if (pid === undefined) return { error: FACES[c.faces[0]] + FACES[c.faces[1]] + FACES[c.faces[2]] + ' の位置のコーナーの色 (' + cols.map(x => FACES[x]).join('') + ') は実在しない組み合わせです。' };
+      const o = cols.findIndex(x => x === 0 || x === 3);
+      if (o < 0) return { error: 'コーナーに上面/下面の色がありません。' };
+      // 色の時計回り順が正しいか (鏡像になっていないか)
+      const piece = corners[pid];
+      const expect = piece.faces; // 時計回り [UD, a, b]
+      const rotated = [cols[o], cols[(o + 1) % 3], cols[(o + 2) % 3]];
+      if (rotated[1] !== expect[1]) return { error: 'コーナー ' + cols.map(x => FACES[x]).join('') + ' の色の並びが鏡像になっています（読み取り位置がずれている可能性）。' };
+      cp.push(pid); co.push(o);
+    }
+    return { cp, co };
+  }
+
+  function permParity(p) {
+    let par = 0;
+    const seen = new Array(p.length).fill(false);
+    for (let i = 0; i < p.length; i++) {
+      if (seen[i]) continue;
+      let len = 0, j = i;
+      while (!seen[j]) { seen[j] = true; j = p[j]; len++; }
+      par ^= (len - 1) & 1;
+    }
+    return par;
+  }
+
+  // 3×3 のエッジ置換・向き (Kociemba の定義: U/D 色が U/D/F/B 面側にあれば向き 0)
+  function edgePermOri3(state) {
+    const g = CM.geometry(3);
+    const edges = g.pieces.edges;
+    const byName = {};
+    edges.forEach((e, idx) => { byName[e.faces.join(',')] = idx; });
+    const ep = [], eo = [];
+    for (const e of edges) {
+      const cols = e.facelets.map(i => state[i]);
+      const key = cols.slice().sort((a, b) => a - b).join(',');
+      const pid = byName[key];
+      if (pid === undefined || cols[0] === cols[1]) return { error: FACES[e.faces[0]] + FACES[e.faces[1]] + ' の位置のエッジの色 (' + cols.map(x => FACES[x]).join('') + ') は実在しない組み合わせです。' };
+      // 向き: facelets[0] は faces[0] 面側。piece の faces[0] 色が位置の faces[0] 側にあれば 0
+      const piece = edges[pid];
+      let o;
+      if (cols[0] === piece.faces[0]) o = 0; else o = 1;
+      // Kociemba 流の向きは「U/D の色が U/D 面か, なければ F/B 色が F/B 面か」。
+      // 上の定義 (faces の小さい番号側) は、ペアごとに一貫していれば flip 総和の偶奇に関して同値。
+      ep.push(pid); eo.push(o);
+    }
+    return { ep, eo };
+  }
+
+  // ---- 検証 ----
+  function validate2(state) {
+    const c = countCheck(2, state);
+    if (c.bad.length) return { error: '各色がちょうど 4 枚ずつ必要です。' };
+    const sc = deriveScheme(2, state);
+    if (sc.error) return sc;
+    const st = relabel(state, sc.map);
+    const po = cornerPermOri(2, st);
+    if (po.error) return po;
+    if (new Set(po.cp).size !== 8) return { error: '同じコーナーが 2 つあります。' };
+    if (po.co.reduce((a, b) => a + b, 0) % 3 !== 0) return { error: 'コーナーのねじれが合いません（どれか 1 つのコーナーの色の向きが違います）。' };
+    return { state: st, map: sc.map };
+  }
+
+  function validate3(state) {
+    const c = countCheck(3, state);
+    if (c.bad.length) return { error: '各色がちょうど 9 枚ずつ必要です。' };
+    const sc = schemeFromCenters(state);
+    if (sc.error) return sc;
+    const st = relabel(state, sc.map);
+    const po = cornerPermOri(3, st);
+    if (po.error) return po;
+    if (new Set(po.cp).size !== 8) return { error: '同じコーナーが 2 つあります。' };
+    if (po.co.reduce((a, b) => a + b, 0) % 3 !== 0) return { error: 'コーナーのねじれが合いません（どれか 1 つのコーナーの色の向きが違います）。' };
+    const eo = edgePermOri3(st);
+    if (eo.error) return eo;
+    if (new Set(eo.ep).size !== 12) return { error: '同じエッジが 2 つあります。' };
+    if (eo.eo.reduce((a, b) => a + b, 0) % 2 !== 0) return { error: 'エッジの向きが合いません（どれか 1 つのエッジが裏返っています）。' };
+    if (permParity(po.cp) !== permParity(eo.ep)) return { error: 'ピースの入れ替わりの偶奇が合いません（2 つのピースだけが入れ替わった状態は作れません）。' };
+    return { state: st, map: sc.map };
+  }
+
+  // 4×4 のウィング(エッジピース)識別
+  function wingIdentity(g, e, cols) {
+    // cols = [faces[0] 側の色, faces[1] 側の色]
+    const a = cols[0], b = cols[1];
+    if (a === b) return -1;
+    const lo = Math.min(a, b), hi = Math.max(a, b);
+    const pairId = lo * 6 + hi;
+    // 色の小さい方を基準にしたキラリティ
+    const chir = (a < b) ? e.chir : -e.chir;
+    return pairId * 2 + (chir > 0 ? 1 : 0);
+  }
+
+  function validate4(state) {
+    const c = countCheck(4, state);
+    if (c.bad.length) return { error: '各色がちょうど 16 枚ずつ必要です。' };
+    const sc = deriveScheme(4, state);
+    if (sc.error) return sc;
+    const st = relabel(state, sc.map);
+    const po = cornerPermOri(4, st);
+    if (po.error) return po;
+    if (new Set(po.cp).size !== 8) return { error: '同じコーナーが 2 つあります。' };
+    if (po.co.reduce((a, b) => a + b, 0) % 3 !== 0) return { error: 'コーナーのねじれが合いません（どれか 1 つのコーナーの色の向きが違います）。' };
+    const g = CM.geometry(4);
+    const ids = new Set();
+    for (const e of g.pieces.edges) {
+      const cols = e.facelets.map(i => st[i]);
+      if (OPP[cols[0]] === cols[1] || cols[0] === cols[1]) return { error: FACES[e.faces[0]] + FACES[e.faces[1]] + ' の位置のエッジの色 (' + cols.map(x => FACES[x]).join('') + ') は実在しない組み合わせです。' };
+      const id = wingIdentity(g, e, cols);
+      if (ids.has(id)) return { error: '同じエッジピース (' + cols.map(x => FACES[x]).join('') + ') が 2 つあります。エッジの色の向きを確認してください。' };
+      ids.add(id);
+    }
+    if (ids.size !== 24) return { error: 'エッジピースの組み合わせが合いません。' };
+    const cc = new Array(6).fill(0);
+    for (const i of g.pieces.centers) cc[st[i]]++;
+    if (cc.some(v => v !== 4)) return { error: 'センターの各色は 4 枚ずつ必要です。' };
+    return { state: st, map: sc.map };
+  }
+
+  function validate(N, state) {
+    if (N === 2) return validate2(state);
+    if (N === 3) return validate3(state);
+    if (N === 4) return validate4(state);
+    return { error: '未対応のサイズです。' };
+  }
+
+  const Analysis = { deriveScheme, schemeFromCenters, relabel, countCheck, cornerPermOri, edgePermOri3, permParity, wingIdentity, validate, OPP };
+  // ---- 読み取りの自動修正 ----
+  // labels: 読み取り結果, ranked: 各マスの候補ラベル (近い順), confidence: 確信度 (低いほど怪しい)
+  // 枚数の過不足を直し、それでも実在しない状態なら、怪しいマスから順に 2 番目の候補への入れ替えを試す
+  function autoFix(N, labels, ranked, confidence) {
+    const per = N * N, total = 6 * per;
+    const out = Array.from(labels);
+    const changed = [];
+    const conf = i => (confidence ? confidence[i] : 0.5);
+    const alt = (i, cur) => { const r = ranked ? ranked[i] : null; if (!r) return -1; for (const l of r) if (l !== cur) return l; return -1; };
+    // 1) 枚数合わせ: 多い色のマスのうち、少ない色が次の候補になっている最も怪しいものを付け替える
+    for (let guard = 0; guard < total; guard++) {
+      const cnt = new Array(6).fill(0); for (const v of out) cnt[v]++;
+      const over = cnt.findIndex(c => c > per), under = cnt.findIndex(c => c < per);
+      if (over < 0 || under < 0) break;
+      let best = -1, bs = Infinity;
+      for (let i = 0; i < total; i++) {
+        if (out[i] !== over) continue;
+        if (N === 3 && i % 9 === 4) continue; // センターは動かさない
+        const r = ranked ? ranked[i] : [];
+        const pos = r.indexOf(under);
+        const score = (pos < 0 ? 10 : pos) + conf(i);
+        if (score < bs) { bs = score; best = i; }
+      }
+      if (best < 0) break;
+      changed.push({ index: best, from: out[best], to: under }); out[best] = under;
+    }
+    const v0 = validate(N, out);
+    if (!v0.error) return { labels: out, changed, error: null };
+    // 2) 怪しいマス同士の入れ替え (枚数は変わらない)。深さ 1、次に深さ 2
+    const cand = [];
+    for (let i = 0; i < total; i++) { if (N === 3 && i % 9 === 4) continue; cand.push(i); }
+    cand.sort((a, b) => conf(a) - conf(b));
+    const top = cand.slice(0, 14);
+    const trySwap = (pairs) => {
+      const t = out.slice();
+      for (const [i, j] of pairs) { const tmp = t[i]; t[i] = t[j]; t[j] = tmp; }
+      return validate(N, t).error ? null : t;
+    };
+    // 入れ替え候補: i の次候補の色を持つマス j (怪しい順)
+    const partners = i => {
+      const a = alt(i, out[i]); if (a < 0) return [];
+      return cand.filter(j => j !== i && out[j] === a).slice(0, 8);
+    };
+    for (const i of top) for (const j of partners(i)) {
+      const t = trySwap([[i, j]]);
+      if (t) return { labels: t, changed: changed.concat([{ index: i, from: out[i], to: out[j] }, { index: j, from: out[j], to: out[i] }]), error: null };
+    }
+    const top2 = top.slice(0, 8);
+    for (let x = 0; x < top2.length; x++) for (let y = x + 1; y < top2.length; y++) {
+      const i = top2[x], k = top2[y];
+      for (const j of partners(i).slice(0, 4)) for (const l of partners(k).slice(0, 4)) {
+        if (new Set([i, j, k, l]).size < 4) continue;
+        const t = trySwap([[i, j], [k, l]]);
+        if (t) return { labels: t, changed: changed.concat([{ index: i, from: out[i], to: out[j] }, { index: j, from: out[j], to: out[i] }, { index: k, from: out[k], to: out[l] }, { index: l, from: out[l], to: out[k] }]), error: null };
+      }
+    }
+    return { labels: out, changed, error: validate(N, out).error };
+  }
+  Analysis.autoFix = autoFix;
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = Analysis;
+  else root.Analysis = Analysis;
+})(typeof self !== 'undefined' ? self : globalThis);
+
+</script>
+<script>
+/*
+ * render3d.js - Canvas 2D だけで描く N×N キューブの 3D 表示とアニメーション
+ *   依存ライブラリなし。ペインターズアルゴリズム (奥から順に四角形を描く)。
+ */
+(function (root) {
+  'use strict';
+  const CM = root.CubeModel;
+
+  const DEFAULT_PALETTE = ['#f4f4f0', '#d8232a', '#1aa34a', '#f2c200', '#ef7a1a', '#1f5fd6']; // U R F D L B (白 赤 緑 黄 橙 青)
+
+  function mat3Mul(a, b) {
+    const r = new Array(9);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+      r[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j];
+    }
+    return r;
+  }
+  function mat3Apply(m, v) {
+    return [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
+  }
+  function rotX(a) { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, c, -s, 0, s, c]; }
+  function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return [c, 0, s, 0, 1, 0, -s, 0, c]; }
+  function rotAxis(axis, a) { // axis: 単位ベクトル
+    const c = Math.cos(a), s = Math.sin(a), t = 1 - c, [x, y, z] = axis;
+    return [t * x * x + c, t * x * y - s * z, t * x * z + s * y,
+      t * x * y + s * z, t * y * y + c, t * y * z - s * x,
+      t * x * z - s * y, t * y * z + s * x, t * z * z + c];
+  }
+  const IDENT = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+
+  function Renderer(canvas, N, opts) {
+    opts = opts || {};
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.N = N;
+    this.g = CM.geometry(N);
+    this.palette = (opts.palette || DEFAULT_PALETTE).slice();
+    this.state = CM.solvedState(N);
+    this.labelsAreColors = false; // true のとき state の値は palette のインデックス (面番号ではなく色ラベル)
+    this.unknownColor = '#8b8f98';
+    this.baseRot = opts.baseRot || mat3Mul(rotX(0.42), rotY(-0.6)); // 少し上から右斜め
+    this.userRot = IDENT;
+    this.anim = null;      // {move, angle(目標), t0, dur, cb}
+    this.faceLabels = opts.faceLabels || false;
+    this.dimExcept = -1;   // この面以外を暗くする (-1 で無効)
+    this.highlight = null; // Set<facelet>: これ以外のステッカーを暗くする (null で無効)
+    this.highlightLayer = null;
+    this.showUnknownAsGray = true;
+    this._raf = null;
+    this.interactive = opts.interactive !== false;
+    if (this.interactive) this._bindPointer();
+    this.render();
+  }
+
+  Renderer.prototype.setState = function (state) { this.state = state; this.render(); };
+  Renderer.prototype.setPalette = function (p) { this.palette = p.slice(); this.render(); };
+  Renderer.prototype.setBaseRot = function (m) { this.baseRot = m; this.userRot = IDENT; this.render(); };
+  Renderer.prototype.resetView = function () { this.userRot = IDENT; this.render(); };
+
+  // 面 f が正面, 面 up が上に見える向き
+  Renderer.frontView = function (f, up, tilt) {
+    const nz = CM.NORMALS[f], ny = CM.NORMALS[up];
+    const nx = CM.cross(ny, nz);
+    let m = [nx[0], nx[1], nx[2], ny[0], ny[1], ny[2], nz[0], nz[1], nz[2]];
+    if (tilt) m = mat3Mul(mat3Mul(rotX(0.3), rotY(-0.38)), m);
+    return m;
+  };
+  Renderer.rotX = rotX; Renderer.rotY = rotY; Renderer.mat3Mul = mat3Mul; Renderer.DEFAULT_PALETTE = DEFAULT_PALETTE;
+
+  Renderer.prototype._bindPointer = function () {
+    const c = this.canvas;
+    let drag = null;
+    const self = this;
+    c.style.touchAction = 'none';
+    c.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; c.setPointerCapture(e.pointerId); });
+    c.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      drag = { x: e.clientX, y: e.clientY };
+      self.userRot = mat3Mul(mat3Mul(rotY(dx * 0.01), rotX(dy * 0.01)), self.userRot);
+      self.render();
+    });
+    const end = () => { drag = null; };
+    c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+    c.addEventListener('dblclick', () => self.resetView());
+  };
+
+  // 手のアニメーション開始。完了後に state を更新して cb()
+  Renderer.prototype.animateMove = function (move, durationMs, cb) {
+    if (this.anim) this.finishAnim();
+    const amount = move.amount === 3 ? -1 : move.amount; // 時計回り回数 (負なら反時計)
+    this.anim = { move, amount, t0: performance.now(), dur: Math.max(16, durationMs), cb };
+    this._tick();
+  };
+  Renderer.prototype.finishAnim = function () {
+    const a = this.anim; if (!a) return;
+    this.anim = null;
+    this.state = CM.applyPerm(this.state, CM.movePerm(this.N, a.move));
+    if (this._raf) { cancelAnimationFrame(this._raf); this._raf = null; }
+    this.render();
+    if (a.cb) a.cb();
+  };
+  Renderer.prototype._tick = function () {
+    const self = this;
+    this._raf = requestAnimationFrame(function () {
+      self._raf = null;
+      if (!self.anim) return;
+      const a = self.anim;
+      const t = Math.min(1, (performance.now() - a.t0) / a.dur);
+      a.progress = t;
+      self.render();
+      if (t >= 1) self.finishAnim(); else self._tick();
+    });
+  };
+
+  function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+
+  Renderer.prototype.colorOf = function (v) {
+    if (v === undefined || v === null || v < 0 || v > 5) return this.unknownColor;
+    return this.palette[v];
+  };
+
+  Renderer.prototype.render = function () {
+    const ctx = this.ctx, cv = this.canvas;
+    const dpr = root.devicePixelRatio || 1;
+    const cssW = cv.clientWidth || cv.width, cssH = cv.clientHeight || cv.height;
+    if (cv.width !== Math.round(cssW * dpr) || cv.height !== Math.round(cssH * dpr)) {
+      cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
+    }
+    const W = cv.width, H = cv.height;
+    ctx.clearRect(0, 0, W, H);
+    const N = this.N, g = this.g;
+    const rot = mat3Mul(this.userRot, this.baseRot);
+    // アニメーション中の層
+    let animAxis = null, animAngle = 0, movingCoord = null;
+    if (this.anim) {
+      const mv = this.anim.move;
+      const n = CM.NORMALS[mv.face];
+      animAxis = n;
+      // 面の法線方向から見て時計回り = 法線まわりに負の回転
+      animAngle = -ease(this.anim.progress || 0) * (Math.PI / 2) * this.anim.amount;
+      const axisIdx = n[0] !== 0 ? 0 : (n[1] !== 0 ? 1 : 2);
+      const sign = n[axisIdx];
+      movingCoord = { axisIdx, coords: new Set(mv.layers.map(d => sign * ((N - 1) - 2 * d))) };
+    }
+    const animRot = animAxis ? rotAxis(animAxis, animAngle) : null;
+    const scale = Math.min(W, H) / (N * 2 + 2.6) ;
+    const camDist = N * 2 * 3.2;
+    const cx = W / 2, cy = H / 2;
+
+    const quads = [];
+    const M = N - 1;
+    // 各キュービーの 6 面 (黒) + 外側ステッカー
+    const cubies = new Map();
+    for (let i = 0; i < g.count; i++) {
+      const k = g.pos[i].join(',');
+      if (!cubies.has(k)) cubies.set(k, { pos: g.pos[i], facelets: [] });
+      cubies.get(k).facelets.push(i);
+    }
+    const project = (v) => {
+      const z = camDist - v[2];
+      const f = camDist / z;
+      return [cx + v[0] * scale * f, cy - v[1] * scale * f, v[2]];
+    };
+    const transform = (v, moving) => {
+      let p = v;
+      if (moving && animRot) p = mat3Apply(animRot, p);
+      return mat3Apply(rot, p);
+    };
+    for (const cb of cubies.values()) {
+      const p = cb.pos;
+      const moving = movingCoord && movingCoord.coords.has(p[movingCoord.axisIdx]);
+      // 6 面
+      for (let f = 0; f < 6; f++) {
+        const n = CM.NORMALS[f];
+        // 外側ステッカーがあるか
+        const fl = cb.facelets.find(i => g.face[i] === f);
+        // 法線に垂直な 2 軸
+        const u = [n[1], n[2], n[0]], v = CM.cross(n, u);
+        const center = [p[0] + n[0], p[1] + n[1], p[2] + n[2]];
+        const corners = [];
+        for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          corners.push(transform([center[0] + su * u[0] + sv * v[0], center[1] + su * u[1] + sv * v[1], center[2] + su * u[2] + sv * v[2]], moving));
+        }
+        const tn = transform(n, moving);
+        // 視線方向 (おおまかに +z が手前)
+        const cen = transform(center, moving);
+        const viewDir = [cen[0], cen[1], cen[2] - camDist];
+        if (CM.dot(tn, viewDir) >= 0) continue; // 裏向き
+        const depth = cen[2];
+        let color = null;
+        if (fl !== undefined) {
+          const val = this.state[fl];
+          color = this.colorOf(val);
+          if (this.dimExcept >= 0 && g.face[fl] !== this.dimExcept) color = dim(color);
+          if (this.highlight && !this.highlight.has(fl)) color = dim(color, 0.55);
+        }
+        quads.push({ depth, corners: corners.map(project), color, stickerInset: 0.84, fl, isInner: fl === undefined });
+      }
+    }
+    quads.sort((a, b) => a.depth - b.depth);
+    for (const q of quads) {
+      // 黒い本体
+      ctx.beginPath();
+      ctx.moveTo(q.corners[0][0], q.corners[0][1]);
+      for (let i = 1; i < 4; i++) ctx.lineTo(q.corners[i][0], q.corners[i][1]);
+      ctx.closePath();
+      ctx.fillStyle = q.isInner ? '#2a2a2e' : '#111114';
+      ctx.fill();
+      if (q.color) {
+        // 内側に少し小さいステッカー
+        const c = q.corners;
+        const mx = (c[0][0] + c[1][0] + c[2][0] + c[3][0]) / 4, my = (c[0][1] + c[1][1] + c[2][1] + c[3][1]) / 4;
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+          const x = mx + (c[i][0] - mx) * q.stickerInset, y = my + (c[i][1] - my) * q.stickerInset;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = q.color;
+        ctx.fill();
+        if (this.faceLabels && q.fl !== undefined) {
+          // 中央付近のステッカーに面の文字
+          const f = g.face[q.fl];
+          const r = g.row[q.fl], cc = g.col[q.fl];
+          const mid = (N - 1) / 2;
+          if (Math.abs(r - mid) <= 0.5 && Math.abs(cc - mid) <= 0.5 && (N % 2 === 1 || (r === Math.floor(mid) && cc === Math.floor(mid)))) {
+            ctx.fillStyle = 'rgba(0,0,0,0.55)';
+            ctx.font = 'bold ' + Math.round(scale * 0.9) + 'px system-ui, sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(CM.FACES[f], mx, my);
+          }
+        }
+      }
+    }
+  };
+
+  function dim(hex, k) {
+    k = k || 0.35;
+    if (hex.indexOf('rgb') === 0) return hex;
+    const c = hex.replace('#', '');
+    const n = parseInt(c.length === 3 ? c.split('').map(x => x + x).join('') : c, 16);
+    const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    return `rgb(${Math.round(r * k)},${Math.round(g * k)},${Math.round(b * k)})`;
+  }
+
+  root.Renderer = Renderer;
+})(typeof self !== 'undefined' ? self : globalThis);
+
+</script>
+<script>
+/*
+ * tutor.js - 初心者向け「段階的に揃える」先生エンジン (3×3 LBL 法 / 2×2 はコーナーだけ)
+ *
+ * 状態は面番号空間 (0..5 = 揃った向きでの U R F D L B の色) の Uint8Array(54)。
+ * 2×2 は 3×3 に埋め込み (コーナーだけ見る) で扱う。
+ *
+ * plan(state, opts) は「いまの状態から次にやること」を返す (履歴を持たない):
+ *   { done, stepId, stepIndex, steps, title, phrases:[{text, moves}], highlight:[facelet...], caseText }
+ * 子ども向けの説明文は、注目する場所 (highlight) + ゴール + 動かし方の 3 点セットで組み立てる。
+ */
+(function (root) {
+  'use strict';
+  const CM = root.CubeModel || (typeof require === 'function' ? require('../js/cubemodel.js') : null);
+  const N = 3;
+  const g = CM.geometry(N);
+  const CORNERS = g.pieces.corners;   // 8: {facelets:[UD面, a, b] (外から見て時計回り)}
+  const EDGES = g.pieces.edges;       // 12: {facelets:[a, b], faces:[fa, fb] (昇順)}
+  const OPP = [3, 4, 5, 0, 1, 2];
+  const U = 0, R = 1, F = 2, D = 3, L = 4, B = 5;
+  const SIDE_CYCLE = [F, L, B, R];    // U を時計回りに回すと、この順にピースが移る (前→左→後→右)
+  const FACE_JA = ['上', '右', '前', '下', '左', 'うしろ'];
+  const DEFAULT_NAMES = ['白', '赤', '緑', '黄色', 'オレンジ', '青'];
+
+  const mv = (face, amount, rotation) => ({ face, layers: rotation ? [0, 1, 2] : [0], amount, rotation: !!rotation });
+  const alg = s => CM.parseAlg(s, N);
+  const faceOf = i => g.face[i];
+  const center = (st, f) => st[f * 9 + 4];
+  const apply = (st, moves) => CM.applyMoves(N, st, moves);
+  const sameSet = (a, b) => a.length === b.length && a.slice().sort().join() === b.slice().sort().join();
+
+  // ---- わざ (アルゴリズム) ----
+  const ALGS = {
+    sexy: { name: '右手のわざ', moves: "R U R' U'", desc: '右を上げて、上を左へ、右を下げて、上を右へ。白いかどを下にはめるときに、はまるまでくり返す。' },
+    insR: { name: '2だんめのわざ（右）', moves: "U R U' R' U' F' U F", desc: '上のエッジを、右のまんなかの段に入れる。' },
+    insL: { name: '2だんめのわざ（左）', moves: "U' L' U L U F U' F'", desc: '上のエッジを、左のまんなかの段に入れる。' },
+    cross: { name: '十字のわざ', moves: "F R U R' U' F'", desc: '前を回して、右手のわざをして、前をもどす。黄色いエッジを上に向ける。' },
+    sune: { name: 'さかなのわざ', moves: "R U R' U R U2 R'", desc: '黄色いかどを上に向ける。さかなの形（黄色いかどが 1 つ）から 1 回でそろう。' },
+    asune: { name: 'さかなのわざ（ぎゃく）', moves: "R U2 R' U' R U' R'", desc: 'さかなのわざを、ぎゃくからやる形。' },
+    cperm: { name: 'かど入れかえのわざ', moves: "R' F R' B2 R F' R' B2 R2", desc: '左手前のかどはそのままで、ほかの 3 つのかどの場所を入れかえる。' },
+    eperm: { name: 'ふち入れかえのわざ', moves: "R U' R U R U R U' R' U' R2", desc: 'うしろのエッジはそのままで、ほかの 3 つのエッジの場所を入れかえる。' },
+  };
+  for (const k in ALGS) ALGS[k].list = alg(ALGS[k].moves);
+
+  // ---- ステップの説明 (小学 3 年生向け) ----
+  const STEPS3 = [
+    { id: 'hold', title: '持ち方', short: '持ち方', focus: '白いまんなかと、黄色いまんなか', goal: '白いまんなかが下、黄色いまんなかが上になるように持つ。', tech: '', hidden: true },
+    { id: 'daisy', title: '① 白いお花（デイジー）を作る', short: 'お花', focus: '白いシールのついた「ふち（エッジ）」4 つ', goal: '上の黄色いまんなかのまわりに、白いエッジを 4 つ集めて、お花の形にする。', tech: '白いエッジを見つけて、上にあげる。白がもう上にあるところは、先に上を回してあけておく。' },
+    { id: 'cross', title: '② 白い十字を作る', short: '白い十字', focus: 'お花の花びら（白いエッジ）の、横の色', goal: '白いエッジの横の色を、同じ色のまんなかに合わせてから下におろして、下の面に白い十字を作る。', tech: '上を回して色を合わせる → その面を半回転。' },
+    { id: 'corners1', title: '③ 白いかどを入れる', short: '白いかど', focus: '白いシールのついた「かど（コーナー）」4 つ', goal: '下の段の 4 つのかどを入れて、白い面と、1 だんめを完成させる。', tech: 'かどを、ゴールの真上にもってきて、「右手のわざ」をはまるまでくり返す。' },
+    { id: 'middle', title: '④ 2 だんめをそろえる', short: '2だんめ', focus: '白も黄色もついていないエッジ 4 つ', goal: 'まんなかの段のエッジ 4 つを入れて、2 だんめまで完成させる。', tech: '上のエッジの色をまんなかに合わせて、右か左の「2 だんめのわざ」。' },
+    { id: 'ycross', title: '⑤ 黄色い十字を作る', short: '黄色い十字', focus: '上の面の、黄色いエッジ', goal: '上の面に黄色い十字を作る。（場所はまだ合わなくていい）', tech: '点 → L → 一直線 → 十字 と進む。「十字のわざ」をくり返す。' },
+    { id: 'yface', title: '⑥ 黄色い面をそろえる', short: '黄色い面', focus: '上の面の、黄色いかど', goal: '上の面をぜんぶ黄色にする。', tech: '「さかなのわざ」を、持ち方を変えながらくり返す。' },
+    { id: 'cpos', title: '⑦ かどの場所を合わせる', short: 'かどの場所', focus: '上の段のかどの、横の色', goal: '上の段の 4 つのかどを、正しい場所に入れかえる。', tech: '正しい場所にあるかどを左手前にして、「かど入れかえのわざ」。' },
+    { id: 'epos', title: '⑧ ふちの場所を合わせて完成', short: 'ふちの場所', focus: '上の段のエッジの、横の色', goal: '上の段の 4 つのエッジを正しい場所に入れかえて、完成！', tech: '正しい場所にあるエッジをうしろにして、「ふち入れかえのわざ」。' },
+  ];
+  const STEPS2 = [
+    STEPS3[0],
+    { id: 'corners1', title: '① 白い面をそろえる', short: '白い面', focus: '白いシールのついたかど 4 つ', goal: '下の段に白いかどを 4 つ入れて、白い面と横の色をそろえる。', tech: 'かどを、ゴールの真上にもってきて、「右手のわざ」をはまるまでくり返す。' },
+    { id: 'yface', title: '② 黄色い面をそろえる', short: '黄色い面', focus: '上の面の、黄色いかど', goal: '上の面をぜんぶ黄色にする。', tech: '「さかなのわざ」を、持ち方を変えながらくり返す。' },
+    { id: 'cpos', title: '③ かどの場所を合わせて完成', short: 'かどの場所', focus: '上の段のかどの、横の色', goal: '上の段の 4 つのかどを正しい場所に入れかえて、完成！', tech: '正しい場所にあるかどを左手前にして、「かど入れかえのわざ」。' },
+  ];
+
+  // ---- ピースの観察 ----
+  function cornerColors(st, c) { return c.facelets.map(i => st[i]); }
+  function edgeColors(st, e) { return e.facelets.map(i => st[i]); }
+  function cornerSlotColors(st, c) { return c.facelets.map(i => center(st, faceOf(i))); } // そのスロットの正しい色 (センターから)
+  function edgeSlotColors(st, e) { return e.facelets.map(i => center(st, faceOf(i))); }
+  function cornerSolved(st, c) { const a = cornerColors(st, c), b = cornerSlotColors(st, c); return a.every((v, i) => v === b[i]); }
+  function edgeSolved(st, e) { const a = edgeColors(st, e), b = edgeSlotColors(st, e); return a.every((v, i) => v === b[i]); }
+  function cornerPositioned(st, c) { return sameSet(cornerColors(st, c), cornerSlotColors(st, c)); }
+  function edgePositioned(st, e) { return sameSet(edgeColors(st, e), edgeSlotColors(st, e)); }
+  function findCorner(st, cols) { return CORNERS.find(c => sameSet(cornerColors(st, c), cols)); }
+  function findEdge(st, cols) { return EDGES.find(e => sameSet(edgeColors(st, e), cols)); }
+  function cornerFaces(c) { return c.facelets.map(faceOf); }
+  function edgeFaces(e) { return e.facelets.map(faceOf); }
+  const inLayer = (faces, f) => faces.indexOf(f) >= 0;
+  function whiteCorners(st, w) { return CORNERS.filter(c => cornerColors(st, c).indexOf(w) >= 0); }
+  function whiteEdges(st, w) { return EDGES.filter(e => edgeColors(st, e).indexOf(w) >= 0); }
+  // 上の段にあって白が上を向いているエッジ (花びら)
+  function isPetal(st, e, w) { const fs = edgeFaces(e); const k = fs.indexOf(U); return k >= 0 && st[e.facelets[k]] === w; }
+  function petalCount(st, w) { return EDGES.filter(e => isPetal(st, e, w)).length; }
+  function crossEdgeSolved(st, e, w) { return inLayer(edgeFaces(e), D) && edgeSolved(st, e) && edgeColors(st, e).indexOf(w) >= 0; }
+  function crossScore(st, w) { return EDGES.filter(e => isPetal(st, e, w) || crossEdgeSolved(st, e, w)).length; }
+
+  // U を k 回 (時計回り) 回すと、側面 s のピースは side(s, k) へ移る
+  function sideAfterU(s, k) { const i = SIDE_CYCLE.indexOf(s); return SIDE_CYCLE[(i + k) % 4]; }
+  function uTurnsFromTo(s, t) { return (SIDE_CYCLE.indexOf(t) - SIDE_CYCLE.indexOf(s) + 4) % 4; }
+  const uMoves = k => k % 4 === 0 ? [] : [mv(U, k % 4)];
+  // 全体回転 y を m 回すると、側面 s のセンターは side(s, m) へ移る (U と同じ向き)
+  const yMoves = m => m % 4 === 0 ? [] : [mv(U, m % 4, true)];
+  // 面 t を正面 (F) にもってくる y の回数
+  function yToFront(t) { return uTurnsFromTo(t, F); }
+
+  // 位置の言葉
+  function placeWords(faces) {
+    const layer = inLayer(faces, U) ? '上の段' : inLayer(faces, D) ? '下の段' : 'まんなかの段';
+    const sides = faces.filter(f => f !== U && f !== D).map(f => FACE_JA[f]);
+    return `${layer}の、${sides.join('と')}のあいだ`;
+  }
+  const cornerPlaceU = { '0,2,4': '左手前', '0,1,2': '右手前', '0,4,5': '左うしろ', '0,1,5': '右うしろ' };
+  function uCornerWord(c) { const fs = cornerFaces(c); return cornerPlaceU[fs.slice().sort((a, b) => a - b).join(',')] || placeWords(fs); }
+
+  // ---- 探索 (短い手順を見つける) ----
+  const FACE_MOVES = [];
+  for (let f = 0; f < 6; f++) for (let a = 1; a <= 3; a++) FACE_MOVES.push(mv(f, a));
+  function search(st, goal, maxDepth, moveSet) {
+    moveSet = moveSet || FACE_MOVES;
+    if (goal(st)) return [];
+    const perms = moveSet.map(m => CM.movePerm(N, m));
+    const path = [];
+    function dfs(s, depth, lastFace) {
+      if (depth === 0) return goal(s);
+      for (let i = 0; i < moveSet.length; i++) {
+        if (moveSet[i].face === lastFace) continue;
+        const ns = CM.applyPerm(s, perms[i]);
+        path.push(moveSet[i]);
+        if (dfs(ns, depth - 1, moveSet[i].face)) return true;
+        path.pop();
+      }
+      return false;
+    }
+    for (let d = 1; d <= maxDepth; d++) { path.length = 0; if (dfs(st, d, -1)) return path.slice(); }
+    return null;
+  }
+
+  // ---- 各ステップの判定 ----
+  function holdOk(st, w) { return center(st, D) === w; }
+  function daisyDone(st, w) { return crossScore(st, w) === 4; }
+  function crossDone(st, w) { return EDGES.filter(e => crossEdgeSolved(st, e, w)).length === 4; }
+  function corners1Done(st, w) { return whiteCorners(st, w).every(c => inLayer(cornerFaces(c), D) && cornerSolved(st, c)); }
+  function middleEdges() { return EDGES.filter(e => !inLayer(edgeFaces(e), U) && !inLayer(edgeFaces(e), D)); }
+  function middleDone(st) { return middleEdges().every(e => edgeSolved(st, e)); }
+  function uEdges() { return EDGES.filter(e => inLayer(edgeFaces(e), U)); }
+  function uCorners() { return CORNERS.filter(c => inLayer(cornerFaces(c), U)); }
+  function yEdgesUp(st, y) { return uEdges().filter(e => st[e.facelets[edgeFaces(e).indexOf(U)]] === y); }
+  function yCornersUp(st, y) { return uCorners().filter(c => st[c.facelets[0]] === y); }
+  function ycrossDone(st, y) { return yEdgesUp(st, y).length === 4; }
+  function yfaceDone(st, y) { return yCornersUp(st, y).length === 4; }
+  function cposDone(st) { return uCorners().every(c => cornerPositioned(st, c)); }
+  function eposDone(st) { return uEdges().every(e => edgePositioned(st, e)); }
+  function cornersAllSolved(st) { return CORNERS.every(c => cornerSolved(st, c)); }
+
+  // ---- 各ステップの「次にやること」 ----
+  function planHold(st, w, names) {
+    const f = [0, 1, 2, 3, 4, 5].find(x => center(st, x) === w);
+    const rot = { [U]: [mv(R, 2, true)], [F]: [mv(R, 3, true)], [B]: [mv(R, 1, true)], [R]: [mv(F, 1, true)], [L]: [mv(F, 3, true)] }[f];
+    return {
+      phrases: [{ text: `まず持ち方。${names[w]}のまんなか（いまは${FACE_JA[f]}にあるね）が下、${names[OPP[w]]}のまんなかが上になるように、キューブ全体を持ちかえよう。レッスンの間は、「全体を回す」と言われたとき以外、キューブの向きを変えないでね。`, moves: rot }],
+      highlight: [U, R, F, D, L, B].map(x => x * 9 + 4),
+      caseText: '持ち方をそろえる',
+    };
+  }
+
+  function planDaisy(st, w, names) {
+    const before = crossScore(st, w);
+    let best = null;
+    for (const e of whiteEdges(st, w)) {
+      if (isPetal(st, e, w) || crossEdgeSolved(st, e, w)) continue;
+      const cols = edgeColors(st, e);
+      const goal = s => { const ee = findEdge(s, cols); return isPetal(s, ee, w) && crossScore(s, w) === before + 1; };
+      const sol = search(st, goal, 5);
+      if (sol && (!best || sol.length < best.sol.length)) best = { e, sol, cols };
+    }
+    if (!best) return null;
+    const { e, sol, cols } = best;
+    const other = cols.find(c => c !== w);
+    const fs = edgeFaces(e);
+    const wFace = fs[cols.indexOf(w)];
+    let why;
+    if (inLayer(fs, D) && wFace === D) why = '白が下を向いているから、その面を半回転すれば上に来るよ。ただし、行き先の上の場所に、もう白いエッジがあるときは、先に上を回してあけておこう。';
+    else if (inLayer(fs, D)) why = '白が横を向いているから、いちど回してまんなかの段に出してから、上にあげるよ。';
+    else if (inLayer(fs, U)) why = '上の段にあるけど白が横を向いているから、いちどまんなかの段におろしてから、上げなおすよ。';
+    else why = 'まんなかの段にあるから、白のついている面のとなりの面を回すと上にあがるよ。行き先があいているか見てね。';
+    return {
+      phrases: [
+        { text: `白と${names[other]}のエッジを見つけよう。いまは${placeWords(fs)}にあって、白は${FACE_JA[wFace]}を向いているね。`, moves: [] },
+        { text: `${why}`, moves: sol },
+      ],
+      highlight: e.facelets.slice(),
+      caseText: `お花の花びら ${before} / 4`,
+    };
+  }
+
+  function planCross(st, w, names) {
+    const petals = EDGES.filter(e => isPetal(st, e, w));
+    if (!petals.length) return null;
+    let best = null;
+    for (const e of petals) {
+      const fs = edgeFaces(e), cols = edgeColors(st, e);
+      const s = fs.find(f => f !== U), c = cols[fs.indexOf(s)];
+      const t = SIDE_CYCLE.find(f => center(st, f) === c);
+      const k = uTurnsFromTo(s, t);
+      if (!best || k < best.k) best = { e, s, c, t, k };
+    }
+    const { e, c, t, k } = best;
+    const phrases = [];
+    phrases.push({ text: k === 0 ? `白と${names[c]}のエッジは、もう${names[c]}のまんなかの真上にあるね。` : `上を回して、白と${names[c]}のエッジを、${names[c]}のまんなか（${FACE_JA[t]}）の真上にもってこよう。横の色とまんなかの色が合えば OK。`, moves: uMoves(k) });
+    phrases.push({ text: `${FACE_JA[t]}の面を半回転（2 回）回すと、白が下に行って、十字の 1 本ができるよ。`, moves: [mv(t, 2)] });
+    return { phrases, highlight: e.facelets.concat([t * 9 + 4]), caseText: `白い十字 ${EDGES.filter(x => crossEdgeSolved(st, x, w)).length} / 4` };
+  }
+
+  function planCorners1(st, w, names, mode2) {
+    const wc = whiteCorners(st, w);
+    const inU = wc.filter(c => inLayer(cornerFaces(c), U));
+    const solvedN = wc.filter(c => inLayer(cornerFaces(c), D) && cornerSolved(st, c)).length;
+    const caseText = `${mode2 ? '白い面' : '白いかど'} ${solvedN} / 4`;
+    if (inU.length) {
+      // 手数が少ないものを選ぶ
+      let best = null;
+      for (const c of inU) {
+        const cols = cornerColors(st, c);
+        const others = cols.filter(x => x !== w);
+        const target = CORNERS.find(d => inLayer(cornerFaces(d), D) && sameSet(cornerSlotColors(st, d), cols));
+        const tFaces = cornerFaces(target).filter(f => f !== D);
+        // ゴールを右手前 (DFR) に: {F,R} になる y の回数
+        let m = 0; for (; m < 4; m++) { if (sameSet(tFaces.map(f => sideAfterU(f, m)), [F, R])) break; }
+        let s1 = apply(st, yMoves(m));
+        const c1 = findCorner(s1, cols);
+        const uc = [U, F, R].slice().sort().join();
+        let k = 0; for (; k < 4; k++) { const cc = findCorner(apply(s1, uMoves(k)), cols); if (cornerFaces(cc).slice().sort().join() === uc) break; }
+        let s2 = apply(s1, uMoves(k));
+        const reps = []; let n = 0;
+        while (n < 6) { const cc = findCorner(s2, cols); if (inLayer(cornerFaces(cc), D) && cornerSolved(s2, cc)) break; s2 = apply(s2, ALGS.sexy.list); reps.push(...ALGS.sexy.list); n++; }
+        const total = m + k + n;
+        if (!best || total < best.total) best = { c, cols, others, target, m, k, n, reps, c1 };
+      }
+      const { c, others, target, m, k, n, reps } = best;
+      const phrases = [];
+      phrases.push({ text: `白と${names[others[0]]}と${names[others[1]]}のかどを見つけよう（いまは${uCornerWord(c)}）。このかどのゴールは、${names[others[0]]}と${names[others[1]]}のまんなかのあいだの、下の場所だよ。`, moves: [] });
+      phrases.push({ text: m === 0 ? 'ゴールは、もう右手前の下にあるね。' : 'キューブ全体を回して、ゴールが右手前（下）に来るように持ちかえよう。', moves: yMoves(m) });
+      phrases.push({ text: k === 0 ? 'かどは、もうゴールの真上にあるね。' : '上を回して、かどをゴールの真上（右手前の上）にもってこよう。', moves: uMoves(k) });
+      phrases.push({ text: `「右手のわざ」（R U R' U'）を、白が下を向いてピタッとはまるまでくり返そう。今回は ${n} 回でぴったり。`, moves: reps });
+      return { phrases, highlight: c.facelets.concat(target.facelets), caseText };
+    }
+    // 下の段にあるが場所や向きがちがう → いったん上に出す
+    const bad = wc.find(c => inLayer(cornerFaces(c), D) && !cornerSolved(st, c));
+    if (!bad) return null;
+    const cols = cornerColors(st, bad), others = cols.filter(x => x !== w);
+    const bFaces = cornerFaces(bad).filter(f => f !== D);
+    let m = 0; for (; m < 4; m++) { if (sameSet(bFaces.map(f => sideAfterU(f, m)), [F, R])) break; }
+    return {
+      phrases: [
+        { text: `白と${names[others[0]]}と${names[others[1]]}のかどは下の段にあるけど、場所か向きがちがうね。いったん上の段に出そう。`, moves: [] },
+        { text: m === 0 ? 'このかどは右手前にあるね。' : 'キューブ全体を回して、このかどが右手前（下）に来るように持ちかえよう。', moves: yMoves(m) },
+        { text: '「右手のわざ」を 1 回すると、かどが上の段に出てくるよ。', moves: ALGS.sexy.list },
+      ],
+      highlight: bad.facelets.slice(), caseText,
+    };
+  }
+
+  function planMiddle(st, w, y, names) {
+    const solvedN = middleEdges().filter(e => edgeSolved(st, e)).length;
+    const caseText = `2 だんめ ${solvedN} / 4`;
+    const cand = uEdges().filter(e => edgeColors(st, e).indexOf(y) < 0 && edgeColors(st, e).indexOf(w) < 0);
+    if (cand.length) {
+      let best = null;
+      for (const e of cand) {
+        const fs = edgeFaces(e), cols = edgeColors(st, e);
+        const s = fs.find(f => f !== U), c = cols[fs.indexOf(s)], d = cols[fs.indexOf(U)];
+        const t = SIDE_CYCLE.find(f => center(st, f) === c);
+        const k = uTurnsFromTo(s, t), m = yToFront(t);
+        const s1 = apply(st, uMoves(k).concat(yMoves(m)));
+        const right = center(s1, R) === d;
+        const total = k + m;
+        if (!best || total < best.total) best = { e, cols, c, d, t, k, m, right, total };
+      }
+      const { e, c, d, t, k, m, right } = best;
+      const a = right ? ALGS.insR : ALGS.insL;
+      return {
+        phrases: [
+          { text: `白も黄色もついていないエッジを上の段からさがそう。${names[c]}と${names[d]}のエッジがあるね。`, moves: [] },
+          { text: k === 0 ? `横の色（${names[c]}）は、もう${names[c]}のまんなかと合っているね。` : `上を回して、横の色（${names[c]}）を、${names[c]}のまんなかに合わせよう。`, moves: uMoves(k) },
+          { text: m === 0 ? 'そのエッジが前の面の上にあるね。' : 'キューブ全体を回して、そのエッジが前の面の上に来るように持ちかえよう。', moves: yMoves(m) },
+          { text: `上を向いている色は${names[d]}。${names[d]}のまんなかは${right ? '右' : '左'}にあるから、「${a.name}」でそっちに入れるよ。`, moves: a.list },
+        ],
+        highlight: e.facelets.concat([t * 9 + 4]), caseText,
+      };
+    }
+    // まんなかの段に、まちがって入っている (または裏返し) エッジを出す
+    const bad = middleEdges().find(e => !edgeSolved(st, e));
+    if (!bad) return null;
+    const fs = edgeFaces(bad);
+    let m = 0; for (; m < 4; m++) { if (sameSet(fs.map(f => sideAfterU(f, m)), [F, R])) break; }
+    return {
+      phrases: [
+        { text: 'まんなかの段に、ちがう向きや場所で入っているエッジがあるね。上のエッジを入れるふりをして、押し出そう。', moves: [] },
+        { text: m === 0 ? 'そのエッジは右手前にあるね。' : 'キューブ全体を回して、そのエッジが前と右のあいだに来るように持ちかえよう。', moves: yMoves(m) },
+        { text: '「2 だんめのわざ（右）」をすると、上のエッジと入れかわって出てくるよ。', moves: ALGS.insR.list },
+      ],
+      highlight: bad.facelets.slice(), caseText,
+    };
+  }
+
+  function yCrossShape(st, y) {
+    const up = yEdgesUp(st, y).map(e => edgeFaces(e).find(f => f !== U));
+    if (up.length === 4) return 'cross';
+    if (up.length === 0) return 'dot';
+    if (up.length === 2) return OPP[up[0]] === up[1] ? 'line' : 'L';
+    return 'other';
+  }
+  const SHAPE_SCORE = { cross: 3, line: 2, L: 1, dot: 0, other: 0 };
+  function planYcross(st, w, y, names) {
+    const shape = yCrossShape(st, y);
+    let best = null;
+    for (let m = 0; m < 4; m++) {
+      const s1 = apply(st, yMoves(m).concat(ALGS.cross.list));
+      const sc = SHAPE_SCORE[yCrossShape(s1, y)];
+      if (!best || sc > best.sc) best = { m, sc };
+    }
+    const m = best.m;
+    const s1 = apply(st, yMoves(m));
+    const upFaces = yEdgesUp(s1, y).map(e => edgeFaces(e).find(f => f !== U));
+    const front = names[center(s1, F)];
+    let text;
+    if (shape === 'dot') text = '黄色いエッジが上に 1 つもないね（点の形）。この形のときは、どの持ち方でもいいから「十字のわざ」をすると、L の形になるよ。';
+    else if (shape === 'L') text = `L の形だね。黄色いエッジが${upFaces.map(f => FACE_JA[f]).join('と')}に来るように持って（${front}のまんなかを前に）、「十字のわざ」をすると、一直線になるよ。`;
+    else text = `一直線だね。線が${upFaces.map(f => FACE_JA[f]).join('と')}をむすぶ横一文字になるように持って（${front}のまんなかを前に）、「十字のわざ」で黄色い十字のできあがり。`;
+    return {
+      phrases: [
+        { text, moves: yMoves(m) },
+        { text: '「十字のわざ」（F R U R\' U\' F\'）。前を回す → 右手のわざ → 前をもどす、だよ。', moves: ALGS.cross.list },
+      ],
+      highlight: uEdges().map(e => e.facelets[edgeFaces(e).indexOf(U)]), caseText: { dot: '点の形', L: 'L の形', line: '一直線' }[shape] || '',
+    };
+  }
+
+  // 黄色い面: (y^m + さかな / ぎゃく) の列を 3 回まで探す
+  function planYface(st, w, y, names) {
+    const k0 = yCornersUp(st, y).length;
+    // おぼえるわざは少ないほうがよいので、まず「さかなのわざ」だけで 3 回以内をさがし、だめなら「ぎゃく」も使う
+    let best = null, options;
+    function rec(s, depth, path) {
+      if (yfaceDone(s, y)) { if (!best || path.length < best.length) best = path.slice(); return; }
+      if (depth === 0) return;
+      for (let m = 0; m < 4; m++) for (const a of options) { path.push({ m, a }); rec(apply(s, yMoves(m).concat(a.list)), depth - 1, path); path.pop(); }
+    }
+    options = [ALGS.sune];
+    for (let d = 1; d <= 3 && !best; d++) rec(st, d, []);
+    options = [ALGS.sune, ALGS.asune];
+    for (let d = 1; d <= 3 && !best; d++) rec(st, d, []);
+    if (!best) return null;
+    const { m, a } = best[0];
+    const s1 = apply(st, yMoves(m));
+    const front = names[center(s1, F)];
+    const fl = CORNERS.find(c => sameSet(cornerFaces(c), [U, F, L]));
+    const flCols = cornerColors(s1, fl), flFaces = cornerFaces(fl);
+    let hold;
+    if (k0 === 1) hold = `黄色いかどが 1 つだけ（さかなの形）。その黄色いかどが${uCornerWord(findCorner(s1, cornerColors(st, yCornersUp(st, y)[0])))}に来るように持って（${front}のまんなかを前に）`;
+    else { const side = flCols.indexOf(y); hold = `黄色いかどは ${k0} 個。${front}のまんなかを前にして持つと、左手前のかどの${side >= 0 ? FACE_JA[flFaces[side]] + '側' : '横'}に黄色があるはず。その持ち方で`; }
+    const after = best.length === 1 ? '黄色い面のできあがり！' : (yCornersUp(apply(s1, a.list), y).length === 1 ? 'さかなの形になるよ。' : 'つぎの形になるよ。');
+    return {
+      phrases: [
+        { text: `${hold}、「${a.name}」。${after}`, moves: yMoves(m) },
+        { text: `「${a.name}」（${a.moves}）`, moves: a.list },
+      ],
+      highlight: uCorners().map(c => c.facelets[0]), caseText: `黄色いかど ${k0} / 4`,
+    };
+  }
+
+  // かど / ふちの場所: (U^k, y^m, わざ) の列を 3 回まで探す
+  function planPerm(st, names, kind) {
+    const a = kind === 'c' ? ALGS.cperm : ALGS.eperm;
+    const done = kind === 'c' ? cposDone : eposDone;
+    const countOk = s => (kind === 'c' ? uCorners().filter(c => cornerPositioned(s, c)) : uEdges().filter(e => edgePositioned(s, e))).length;
+    let best = null;
+    function rec(s, depth, path) {
+      if (done(s)) { if (!best || path.length < best.length) best = path.slice(); return; }
+      if (depth === 0) return;
+      // かどの場所合わせでは U を回して「正しいかどが 1 つ」の持ち方をさがしてよい。ふちのときはかどが崩れるので U は回さない
+      const kMax = kind === 'c' ? 4 : 1;
+      for (let k = 0; k < kMax; k++) for (let m = 0; m < 4; m++) { path.push({ k, m }); rec(apply(s, uMoves(k).concat(yMoves(m), a.list)), depth - 1, path); path.pop(); }
+    }
+    for (let d = 1; d <= 3 && !best; d++) rec(st, d, []);
+    if (!best) return null;
+    const { k, m } = best[0];
+    const s1 = apply(st, uMoves(k));
+    const okN = countOk(s1);
+    const s2 = apply(s1, yMoves(m));
+    const front = names[center(s2, F)];
+    const what = kind === 'c' ? 'かど' : 'エッジ';
+    const fixedWord = kind === 'c' ? '左手前' : 'うしろ';
+    const phrases = [];
+    if (k > 0) phrases.push({ text: `上を回して、正しい場所にある${what}を数えよう。上を ${k} 回回すと、正しい${what}が ${okN} 個になるよ。`, moves: uMoves(k) });
+    else phrases.push({ text: `正しい場所にある${what}（横の色がまんなかの色と合っている${what}）は ${okN} 個。`, moves: [] });
+    if (okN === 0) phrases.push({ text: `正しい${what}が 1 つもないときは、どの持ち方でもいいから「${a.name}」を 1 回。すると 1 つ正しくなるよ。`, moves: yMoves(m) });
+    else phrases.push({ text: m === 0 ? `正しい${what}が${fixedWord}にあるね。この持ち方で「${a.name}」。` : `正しい${what}が${fixedWord}に来るように、キューブ全体を回そう（${front}のまんなかを前に）。「${a.name}」は${fixedWord}の${what}を動かさずに、ほかの 3 つを入れかえるよ。`, moves: yMoves(m) });
+    phrases.push({ text: `「${a.name}」（${a.moves}）${best.length > 1 ? '。もう 1 回いるかもしれないよ。' : '。これで完成！'}`, moves: a.list });
+    const hl = kind === 'c' ? uCorners().flatMap(c => c.facelets) : uEdges().flatMap(e => e.facelets);
+    return { phrases, highlight: hl, caseText: `正しい${what} ${countOk(st)} / 4` };
+  }
+
+  // ---- 2×2 ↔ 3×3 埋め込み ----
+  function embed2(state2) {
+    const st = CM.solvedState(3);
+    for (let f = 0; f < 6; f++) for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++) st[f * 9 + (r * 2) * 3 + c * 2] = state2[f * 4 + r * 2 + c];
+    return st;
+  }
+  function project2(state3) {
+    const st = new Uint8Array(24);
+    for (let f = 0; f < 6; f++) for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++) st[f * 4 + r * 2 + c] = state3[f * 9 + (r * 2) * 3 + c * 2];
+    return st;
+  }
+  // 3×3 の facelet 番号 → 2×2 の facelet 番号 (コーナー以外は -1)
+  function facelet3to2(i) {
+    const f = Math.floor(i / 9), r = Math.floor((i % 9) / 3), c = i % 3;
+    if (r === 1 || c === 1) return -1;
+    return f * 4 + (r / 2) * 2 + c / 2;
+  }
+
+  // ---- メイン ----
+  // opts: {mode: '3'|'2', white: 面番号空間での白ラベル (既定 0), names: 6 色の名前 (面番号空間)}
+  function plan(state, opts) {
+    opts = opts || {};
+    const mode2 = opts.mode === '2' || opts.mode === 2;
+    const st = state.length === 24 ? embed2(state) : state;
+    const w = opts.white === undefined ? 0 : opts.white;
+    const y = OPP[w];
+    const names = opts.names || DEFAULT_NAMES;
+    const steps = mode2 ? STEPS2 : STEPS3;
+    const out = (idx, p) => Object.assign({ done: false, steps, stepIndex: idx, stepId: steps[idx].id, title: steps[idx].title, step: steps[idx] }, p);
+    const solved = mode2 ? cornersAllSolved(st) : CM.isSolved(st, 3);
+    if (solved) return { done: true, steps, stepIndex: steps.length, stepId: 'done', title: '完成！', phrases: [{ text: 'ぜんぶそろった！おめでとう！', moves: [] }], highlight: [], caseText: '' };
+    if (!holdOk(st, w)) return out(0, planHold(st, w, names));
+    if (mode2) {
+      if (!corners1Done(st, w)) return out(1, planCorners1(st, w, names, true));
+      if (!yfaceDone(st, y)) return out(2, planYface(st, w, y, names));
+      return out(3, planPerm(st, names, 'c'));
+    }
+    if (!daisyDone(st, w)) return out(1, planDaisy(st, w, names));
+    if (!crossDone(st, w)) return out(2, planCross(st, w, names));
+    if (!corners1Done(st, w)) return out(3, planCorners1(st, w, names, false));
+    if (!middleDone(st)) return out(4, planMiddle(st, w, y, names));
+    if (!ycrossDone(st, y)) return out(5, planYcross(st, w, y, names));
+    if (!yfaceDone(st, y)) return out(6, planYface(st, w, y, names));
+    if (!cposDone(st)) return out(7, planPerm(st, names, 'c'));
+    return out(8, planPerm(st, names, 'e'));
+  }
+
+  // 手の日本語 (子ども向け)
+  function moveJa(m) {
+    if (m.rotation) {
+      const r = ['y', 'x', 'z'][m.face];
+      const amt = m.amount === 2 ? '半回転' : '';
+      if (r === 'y') return m.amount === 2 ? 'キューブ全体を、上から見て半回転' : `キューブ全体を、上から見て${m.amount === 1 ? '時計回り（前の面が左へ）' : '反時計回り（前の面が右へ）'}`;
+      if (r === 'x') return m.amount === 2 ? 'キューブ全体を、上下ひっくり返す（前はそのまま）' : `キューブ全体を、${m.amount === 1 ? '手前に倒す（前の面が上へ）' : 'むこうに倒す（前の面が下へ）'}`;
+      return m.amount === 2 ? 'キューブ全体を、前から見て半回転' : `キューブ全体を、前から見て${m.amount === 1 ? '時計回り（左の面が上へ）' : '反時計回り（右の面が上へ）'}` + amt;
+    }
+    const face = FACE_JA[m.face];
+    const dir = m.amount === 2 ? '半回転（2 回）' : m.amount === 1 ? 'その面を見て時計回りに 1 回' : 'その面を見て反時計回りに 1 回';
+    return `${face}の面を、${dir}`;
+  }
+
+  const Tutor = { plan, ALGS, STEPS3, STEPS2, embed2, project2, facelet3to2, moveJa, FACE_JA, DEFAULT_NAMES, OPP };
+  if (typeof module !== 'undefined' && module.exports) module.exports = Tutor;
+  else root.Tutor = Tutor;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* learn.js - そろえかた教室の画面 */
+(function () {
+  'use strict';
+  const CM = window.CubeModel, Analysis = window.Analysis, T = window.Tutor;
+  const $ = id => document.getElementById(id);
+  const COLOR_NAMES = ['白', '赤', '緑', '黄色', 'オレンジ', '青'];
+  const DEFAULT_PALETTE = ['#f4f4f0', '#d8232a', '#1aa34a', '#f2c200', '#ef7a1a', '#1f5fd6'];
+  const FACE_JA = T.FACE_JA;
+
+  const app = { N: 3, view: 'home' };
+  // レッスンの状態
+  const L = {
+    N: 3, state: null, start: null, faceToLabel: [0, 1, 2, 3, 4, 5], white: 0, names: COLOR_NAMES.slice(), palette: DEFAULT_PALETTE.slice(),
+    plan: null, queue: [], qi: 0, history: [], auto: false, timer: null, scramble: null, busy: false,
+  };
+  let R = null; // Renderer
+  let toastTimer = null;
+  function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), ms || 2500); }
+
+  function showView(name) {
+    for (const v of document.querySelectorAll('.view')) v.classList.add('hidden');
+    $('view-' + name).classList.remove('hidden');
+    app.view = name;
+    stopAuto();
+    window.scrollTo(0, 0);
+  }
+
+  // お使いのキューブの色 (解法アプリが保存したもの) があれば使う
+  function storedPalette(N) {
+    try { const ps = JSON.parse(localStorage.getItem('cubeguide.palettes') || 'null'); if (ps && ps[N] && ps[N].length === 6) return ps[N]; } catch (e) { /* ignore */ }
+    return null;
+  }
+
+  // ---- ホーム ----
+  function renderHome() {
+    for (const card of document.querySelectorAll('.card[data-n]')) {
+      const n = +card.dataset.n;
+      const r = new window.Renderer(card.querySelector('canvas'), n, { interactive: false, palette: storedPalette(n) || DEFAULT_PALETTE });
+      r.setState(CM.applyMoves(n, CM.solvedState(n), CM.randomScramble(n, 12)));
+      card.classList.toggle('current', n === app.N);
+      card.addEventListener('click', () => { app.N = n; for (const c of document.querySelectorAll('.card[data-n]')) c.classList.toggle('current', +c.dataset.n === n); renderOverview(); });
+    }
+    renderOverview();
+  }
+  function renderOverview() {
+    const steps = (app.N === 2 ? T.STEPS2 : T.STEPS3).filter(s => !s.hidden);
+    const ol = $('steps-overview'); ol.innerHTML = '';
+    for (const s of steps) {
+      const li = document.createElement('li');
+      li.innerHTML = `<strong>${s.title.replace(/^[①-⑧]\s*/, '')}</strong><br><span class="goal">${s.goal}</span>`;
+      ol.appendChild(li);
+    }
+  }
+
+  // ---- レッスンの開始 ----
+  // labels: 解法アプリの色ラベル (0 白 1 赤 2 緑 3 黄 4 橙 5 青) の配列 / null なら乱数
+  function startLesson(N, labels, palette, scrambleMoves) {
+    L.N = N;
+    L.palette = (palette || storedPalette(N) || DEFAULT_PALETTE).slice();
+    if (labels) {
+      const v = Analysis.validate(N, Uint8Array.from(labels));
+      if (v.error) { toast('この色の配置は読み取りがまちがっているみたい: ' + v.error, 5000); return false; }
+      L.faceToLabel = new Array(6); for (const k in v.map) L.faceToLabel[v.map[k]] = +k;
+      L.white = v.map[0] !== undefined ? v.map[0] : 0;
+      L.state = N === 2 ? T.embed2(v.state) : v.state;
+      L.scramble = null;
+    } else {
+      L.faceToLabel = [0, 1, 2, 3, 4, 5]; L.white = 0;
+      const scr = scrambleMoves || CM.randomScramble(N, N === 2 ? 15 : 25);
+      const st = CM.applyMoves(N, CM.solvedState(N), scr);
+      L.state = N === 2 ? T.embed2(st) : st;
+      L.scramble = scr;
+    }
+    L.names = L.faceToLabel.map(l => COLOR_NAMES[l]);
+    L.start = L.state.slice();
+    L.history = [];
+    if (!R || R.N !== N) { R = new window.Renderer($('cube-canvas'), N, { palette: displayPalette() }); }
+    R.setPalette(displayPalette());
+    R.resetView();
+    showView('lesson');
+    $('done-card').classList.add('hidden');
+    // 本物のキューブ用のスクランブル
+    const sb = $('scramble-box');
+    if (L.scramble) {
+      sb.classList.remove('hidden'); sb.open = false;
+      $('scramble-front').textContent = COLOR_NAMES[2];
+      $('scramble-moves').innerHTML = L.scramble.map(m => `<span class="mv">${CM.moveName(m)}<small>${shortJa(m)}</small></span>`).join('');
+    } else sb.classList.add('hidden');
+    replan();
+    return true;
+  }
+  function displayPalette() { return L.faceToLabel.map(l => L.palette[l]); }
+  function displayState() { return L.N === 2 ? T.project2(L.state) : L.state; }
+  function rendererMove(m) { return m.rotation ? { face: m.face, layers: Array.from({ length: L.N }, (_, i) => i), amount: m.amount, rotation: true } : m; }
+
+  // ---- 計画と表示 ----
+  function replan() {
+    L.plan = T.plan(L.state, { mode: String(L.N), white: L.white, names: L.names });
+    L.queue = []; L.qi = 0;
+    if (L.plan.phrases) L.plan.phrases.forEach((ph, pi) => ph.moves.forEach(m => L.queue.push({ m, pi })));
+    render();
+  }
+  function render() {
+    const p = L.plan;
+    R.setState(displayState());
+    // 注目するステッカー
+    if (p.highlight && p.highlight.length && !p.done) {
+      const hl = new Set();
+      for (const i of p.highlight) { const j = L.N === 2 ? T.facelet3to2(i) : i; if (j >= 0) hl.add(j); }
+      R.highlight = hl;
+    } else R.highlight = null;
+    R.render();
+    // 進み具合
+    const steps = p.steps.filter(s => !s.hidden);
+    const prog = $('progress'); prog.innerHTML = '';
+    steps.forEach((s, i) => {
+      const idx = p.steps.indexOf(s);
+      const el = document.createElement('span');
+      el.className = 'step' + (p.done || idx < p.stepIndex ? ' done' : idx === p.stepIndex ? ' current' : '');
+      el.textContent = (i + 1) + ' ' + s.short;
+      prog.appendChild(el);
+    });
+    // 持ち方
+    const top = L.state[0 * 9 + 4], front = L.state[2 * 9 + 4];
+    $('frame-info').innerHTML = `<span>上: ${L.names[top]}<i style="background:${displayPalette()[top]}"></i></span><span>前: ${L.names[front]}<i style="background:${displayPalette()[front]}"></i></span>`;
+    // ステップの説明
+    if (p.done) {
+      $('step-title').textContent = '完成！'; $('step-case').textContent = ''; $('step-focus').textContent = 'ぜんぶの面が 1 色ずつになった。'; $('step-goal').textContent = 'おめでとう！'; $('step-tech').textContent = '';
+      $('phrases').innerHTML = '';
+      $('done-card').classList.remove('hidden');
+      $('btn-step').disabled = true; $('btn-auto').disabled = true;
+      stopAuto();
+    } else {
+      const s = p.step;
+      $('step-title').textContent = s.title; $('step-case').textContent = p.caseText || '';
+      $('step-focus').textContent = s.focus; $('step-goal').textContent = s.goal; $('step-tech').textContent = s.tech;
+      $('done-card').classList.add('hidden');
+      $('btn-step').disabled = false; $('btn-auto').disabled = false;
+      renderPhrases();
+    }
+    $('btn-undo').disabled = L.history.length === 0;
+  }
+  function renderPhrases() {
+    const box = $('phrases'); box.innerHTML = '';
+    const p = L.plan;
+    // いまの手が属する文。手のない説明文は、直前に実行した手の文より後ろなら「いま」扱い
+    const next = L.queue[L.qi];
+    const curPi = next ? next.pi : p.phrases.length - 1;
+    const lastDonePi = L.qi > 0 ? L.queue[L.qi - 1].pi : -1;
+    let qIndex = 0;
+    p.phrases.forEach((ph, pi) => {
+      const el = document.createElement('div');
+      const isCur = pi === curPi || (!ph.moves.length && pi < curPi && pi > lastDonePi);
+      el.className = 'phrase' + (isCur ? ' current' : pi < curPi ? ' done' : '');
+      let html = `<div class="ptext"><span class="n">${pi + 1}</span>${esc(ph.text)}</div>`;
+      if (ph.moves.length) {
+        html += '<div class="moves">' + ph.moves.map(m => {
+          const k = qIndex++;
+          const cls = 'mv' + (k < L.qi ? ' done' : k === L.qi ? ' now' : '') + (m.rotation ? ' rot' : '');
+          return `<span class="${cls}">${CM.moveName(m)}<small>${shortJa(m)}</small></span>`;
+        }).join('') + '</div>';
+      }
+      el.innerHTML = html;
+      box.appendChild(el);
+    });
+  }
+  function esc(s) { return s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+  function shortJa(m) {
+    if (m.rotation) { const r = ['y', 'x', 'z'][m.face]; if (m.amount === 2) return r === 'x' ? '上下を入れかえ' : '全体を半回転'; return '全体を' + (r === 'y' ? (m.amount === 1 ? '左へ' : '右へ') : r === 'x' ? (m.amount === 1 ? '手前に' : 'むこうに') : (m.amount === 1 ? '右に' : '左に')); }
+    return FACE_JA[m.face] + (m.amount === 2 ? ' 半回転' : m.amount === 1 ? ' ↻' : ' ↺');
+  }
+
+  // ---- 手の実行 ----
+  function speedMs() { return 1500 - (+$('speed').value) * 120; }
+  function applyMove(m, cb) {
+    if (L.busy) return;
+    L.busy = true;
+    R.highlight = null;
+    R.animateMove(rendererMove(m), speedMs(), () => {
+      L.state = CM.applyMoves(3, L.state, [m]);
+      L.history.push(m);
+      L.busy = false;
+      if (cb) cb();
+    });
+  }
+  function stepOnce(cb) {
+    if (L.plan.done) { stopAuto(); return; }
+    if (L.qi >= L.queue.length) { replan(); if (L.plan.done || !L.queue.length) { stopAuto(); return; } }
+    const q = L.queue[L.qi];
+    applyMove(q.m, () => {
+      L.qi++;
+      if (L.qi >= L.queue.length) replan(); else render();
+      if (cb) cb();
+    });
+  }
+  function startAuto() {
+    if (L.plan.done) return;
+    L.auto = true; $('btn-auto').textContent = 'とめる ⏸';
+    const loop = () => { if (!L.auto) return; if (L.plan.done) { stopAuto(); return; } stepOnce(() => { if (L.auto) L.timer = setTimeout(loop, Math.max(100, speedMs() * 0.3)); }); };
+    loop();
+  }
+  function stopAuto() { L.auto = false; clearTimeout(L.timer); const b = $('btn-auto'); if (b) b.textContent = 'じどうで見る ▶▶'; }
+  function undo() {
+    if (L.busy || !L.history.length) return;
+    stopAuto();
+    const m = L.history.pop();
+    const inv = { face: m.face, layers: m.layers, amount: (4 - m.amount) % 4, rotation: m.rotation };
+    L.busy = true; R.highlight = null;
+    R.animateMove(rendererMove(inv), speedMs() * 0.7, () => { L.state = CM.applyMoves(3, L.state, [inv]); L.busy = false; replan(); });
+  }
+  function manualMove(m) {
+    if (L.busy) return;
+    stopAuto();
+    applyMove(m, () => replan());
+  }
+
+  // ---- じぶんで回すボタン ----
+  function buildManual() {
+    const grid = $('manual-grid'); grid.innerHTML = '';
+    const faces = [0, 1, 2, 3, 4, 5];
+    for (const f of faces) {
+      for (const a of [1, 3]) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'mbtn';
+        const m = { face: f, layers: [0], amount: a };
+        b.innerHTML = `<b>${CM.moveName(m)}</b><small>${FACE_JA[f]} ${a === 1 ? '↻' : '↺'}</small>`;
+        b.addEventListener('click', () => manualMove(m));
+        grid.appendChild(b);
+      }
+    }
+    for (const a of [1, 3]) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'mbtn rot';
+      const m = { face: 0, layers: [0, 1, 2], amount: a, rotation: true };
+      b.innerHTML = `<b>${a === 1 ? 'y' : "y'"}</b><small>全体を${a === 1 ? '左へ' : '右へ'}</small>`;
+      b.addEventListener('click', () => manualMove(m));
+      grid.appendChild(b);
+    }
+    const b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'mbtn rot';
+    b2.innerHTML = '<b>x2</b><small>上下を 入れかえ</small>';
+    b2.addEventListener('click', () => manualMove({ face: 1, layers: [0, 1, 2], amount: 2, rotation: true }));
+    grid.appendChild(b2);
+  }
+
+  // ---- わざカード ----
+  function renderAlgs() {
+    const box = $('alg-cards'); box.innerHTML = '';
+    for (const key in T.ALGS) {
+      const a = T.ALGS[key];
+      const card = document.createElement('div'); card.className = 'alg-card';
+      card.innerHTML = `<h3>${a.name}</h3><div class="moves">${a.list.map(m => `<span class="mv">${CM.moveName(m)}<small>${shortJa(m)}</small></span>`).join('')}</div><canvas class="alg-canvas"></canvas><p class="desc">${a.desc}</p><div class="btnrow"><button class="btn primary">うごきを見る</button><button class="btn ghost">もどす</button></div>`;
+      box.appendChild(card);
+      const r = new window.Renderer(card.querySelector('canvas'), 3, { palette: storedPalette(3) || DEFAULT_PALETTE });
+      const [play, reset] = card.querySelectorAll('button');
+      let busy = false;
+      play.addEventListener('click', () => {
+        if (busy) return; busy = true; let i = 0;
+        const next = () => { if (i >= a.list.length) { busy = false; return; } r.animateMove(a.list[i++], 650, next); };
+        next();
+      });
+      reset.addEventListener('click', () => { if (busy) return; r.setState(CM.solvedState(3)); });
+    }
+  }
+
+  // ---- URL から状態を受け取る (解法アプリの「このキューブで そろえかたを学ぶ」) ----
+  function parseHash() {
+    const h = location.hash.replace(/^#/, '');
+    if (!h) return null;
+    const q = {}; for (const kv of h.split('&')) { const [k, v] = kv.split('='); q[k] = decodeURIComponent(v || ''); }
+    if (!q.s || !q.n) return null;
+    const N = +q.n; if (N !== 2 && N !== 3) { toast('そろえかた教室は 2×2 と 3×3 だけだよ'); return null; }
+    const labels = q.s.split('').map(Number);
+    if (labels.length !== 6 * N * N || labels.some(x => !(x >= 0 && x <= 5))) return null;
+    const palette = q.p ? q.p.split(',').map(x => '#' + x) : null;
+    return { N, labels, palette };
+  }
+
+  // ---- イベント ----
+  $('btn-home').addEventListener('click', () => showView('home'));
+  $('btn-done-home').addEventListener('click', () => showView('home'));
+  $('btn-algs-home').addEventListener('click', () => showView('home'));
+  $('btn-algs').addEventListener('click', () => { showView('algs'); renderAlgs(); });
+  $('btn-start-random').addEventListener('click', () => startLesson(app.N, null, null, null));
+  $('btn-start-solved').addEventListener('click', () => startLesson(app.N, null, null, []));
+  $('btn-step').addEventListener('click', () => { stopAuto(); stepOnce(); });
+  $('btn-auto').addEventListener('click', () => { if (L.auto) stopAuto(); else startAuto(); });
+  $('btn-undo').addEventListener('click', undo);
+  $('btn-view-reset').addEventListener('click', () => R && R.resetView());
+  $('btn-toggle-manual').addEventListener('click', () => $('manual').classList.toggle('hidden'));
+  $('btn-restart').addEventListener('click', () => { stopAuto(); if (L.busy) return; L.state = L.start.slice(); L.history = []; replan(); });
+  $('btn-new').addEventListener('click', () => { stopAuto(); if (L.busy) return; startLesson(L.N, null, null, null); });
+  $('btn-again').addEventListener('click', () => { startLesson(L.N, null, null, null); });
+  window.addEventListener('resize', () => { if (R && app.view === 'lesson') R.render(); });
+
+  buildManual();
+  renderHome();
+  const fromHash = parseHash();
+  if (fromHash) { app.N = fromHash.N; if (!startLesson(fromHash.N, fromHash.labels, fromHash.palette, null)) showView('home'); }
+  window.__learn = { L, replan, stepOnce, get R() { return R; } };
+})();
+
+</script>
+</body>
+</html>

@@ -43,6 +43,7 @@
     this.anim = null;      // {move, angle(目標), t0, dur, cb}
     this.faceLabels = opts.faceLabels || false;
     this.dimExcept = -1;   // この面以外を暗くする (-1 で無効)
+    this.highlight = null; // Set<facelet>: これ以外のステッカーを暗くする (null で無効)
     this.highlightLayer = null;
     this.showUnknownAsGray = true;
     this._raf = null;
@@ -192,6 +193,7 @@
           const val = this.state[fl];
           color = this.colorOf(val);
           if (this.dimExcept >= 0 && g.face[fl] !== this.dimExcept) color = dim(color);
+          if (this.highlight && !this.highlight.has(fl)) color = dim(color, 0.55);
         }
         quads.push({ depth, corners: corners.map(project), color, stickerInset: 0.84, fl, isInner: fl === undefined });
       }
@@ -233,11 +235,13 @@
     }
   };
 
-  function dim(hex) {
+  function dim(hex, k) {
+    k = k || 0.35;
+    if (hex.indexOf('rgb') === 0) return hex;
     const c = hex.replace('#', '');
     const n = parseInt(c.length === 3 ? c.split('').map(x => x + x).join('') : c, 16);
     const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-    return `rgb(${Math.round(r * 0.35)},${Math.round(g * 0.35)},${Math.round(b * 0.35)})`;
+    return `rgb(${Math.round(r * k)},${Math.round(g * k)},${Math.round(b * k)})`;
   }
 
   root.Renderer = Renderer;

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>キューブ そろえかた教室</title>
+<meta name="claude:search" content="ルービックキューブ（3×3・2×2）を自分で揃えられるようになるための学習アプリ。どこに注目し、どんな中間目標を立て、どう動かすかを小学生向けに解説しながら、3D のキューブで 1 手ずつ練習する。">
+<meta name="theme-color" content="#1c2230">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="learn.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="iconbtn" id="btn-home" title="ホーム" aria-label="ホーム">⌂</button>
+  <div class="topbar-title" id="topbar-title">キューブ そろえかた教室</div>
+  <a class="iconbtn link" href="../index.html" title="解法アプリへ" aria-label="解法アプリへ">⇄</a>
+</header>
+
+<main id="main">
+  <!-- ホーム -->
+  <section id="view-home" class="view">
+    <h1>自分で そろえられるように なろう！</h1>
+    <p class="lead big">キューブは、いっぺんにぜんぶ そろえようとしなくて だいじょうぶ。<br>小さなゴールを 1 つずつ クリアしていけば、だれでも そろえられるよ。</p>
+    <h2>どのキューブで れんしゅうする？</h2>
+    <div class="cards">
+      <button class="card" data-n="3"><canvas class="card-canvas" width="140" height="140"></canvas><div class="card-title">3×3</div><div class="card-sub">8 つのステップで そろえる</div></button>
+      <button class="card" data-n="2"><canvas class="card-canvas" width="140" height="140"></canvas><div class="card-title">2×2</div><div class="card-sub">3 つのステップで そろえる</div></button>
+    </div>
+    <div class="btnrow">
+      <button class="btn primary big" id="btn-start-random">バラバラにして れんしゅう</button>
+      <button class="btn" id="btn-start-solved">そろった状態から（わざの れんしゅう）</button>
+      <button class="btn" id="btn-algs">わざカードを見る</button>
+    </div>
+    <p class="note">本物のキューブで やりたいときは、<a href="../index.html">解法アプリ</a>でキューブの色を読み取ってから、「このキューブで そろえかたを学ぶ」ボタンを押してね。</p>
+    <h2>そろえるまでの ステップ</h2>
+    <ol class="steps-list" id="steps-overview"></ol>
+  </section>
+
+  <!-- レッスン -->
+  <section id="view-lesson" class="view hidden">
+    <div class="progress-steps" id="progress"></div>
+    <div class="lesson-grid">
+      <div class="cube-pane">
+        <canvas id="cube-canvas" class="cube-canvas"></canvas>
+        <div class="frame-info" id="frame-info"></div>
+        <div class="btnrow center">
+          <button class="btn" id="btn-view-reset">見る向きをもどす</button>
+          <button class="btn" id="btn-toggle-manual">じぶんで回す</button>
+        </div>
+        <div class="manual hidden" id="manual">
+          <p class="note">ボタンを押すと、画面のキューブがその手で回るよ（本物も同じように回してね）。</p>
+          <div class="manual-grid" id="manual-grid"></div>
+        </div>
+      </div>
+      <div class="lesson-pane">
+        <div class="step-card">
+          <div class="step-title" id="step-title"></div>
+          <div class="step-case" id="step-case"></div>
+          <div class="step-row"><span class="tag">ちゅうもく</span><span id="step-focus"></span></div>
+          <div class="step-row"><span class="tag goal">ゴール</span><span id="step-goal"></span></div>
+          <details class="tech"><summary>コツ</summary><p id="step-tech"></p></details>
+        </div>
+        <div class="phrases" id="phrases"></div>
+        <div class="controls">
+          <div class="btnrow center">
+            <button class="btn" id="btn-undo" title="1 手もどす">↶ もどす</button>
+            <button class="btn primary big" id="btn-step">1 手 すすむ ▶</button>
+            <button class="btn" id="btn-auto">じどうで見る ▶▶</button>
+          </div>
+          <label class="speed"><span>はやさ</span><input type="range" id="speed" min="1" max="10" value="5"></label>
+        </div>
+        <div class="done-card hidden" id="done-card">
+          <div class="done-big">🎉 ぜんぶ そろった！ おめでとう！</div>
+          <p>いまの手順を、本物のキューブでも やってみよう。くり返すうちに、わざを おぼえられるよ。</p>
+          <div class="btnrow center">
+            <button class="btn primary" id="btn-again">もう一回 れんしゅう</button>
+            <button class="btn" id="btn-done-home">ホームへ</button>
+          </div>
+        </div>
+        <details class="scramble-box hidden" id="scramble-box">
+          <summary>本物のキューブも 同じ形にするには</summary>
+          <p>そろったキューブを、<strong>白を上、<span id="scramble-front"></span>を前</strong>にして持ち、この順番に回してね。</p>
+          <div class="moves" id="scramble-moves"></div>
+        </details>
+        <div class="btnrow">
+          <button class="btn ghost" id="btn-restart">このもんだいを さいしょから</button>
+          <button class="btn ghost" id="btn-new">あたらしい もんだい</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- わざカード -->
+  <section id="view-algs" class="view hidden">
+    <h1>わざカード</h1>
+    <p class="lead">文字の読みかた: <strong>R</strong>=右 <strong>L</strong>=左 <strong>U</strong>=上 <strong>D</strong>=下 <strong>F</strong>=前 <strong>B</strong>=うしろ。文字だけなら「その面を見て時計回りに 1 回」、<strong>'</strong> がついたら反時計回り、<strong>2</strong> は半回転。</p>
+    <div class="alg-cards" id="alg-cards"></div>
+    <div class="btnrow"><button class="btn" id="btn-algs-home">ホームへ</button></div>
+  </section>
+</main>
+<div class="toast hidden" id="toast"></div>
+
+<script src="../js/cubemodel.js"></script>
+<script src="../js/analysis.js"></script>
+<script src="../js/render3d.js"></script>
+<script src="tutor.js"></script>
+<script src="learn.js"></script>
+</body>
+</html>
