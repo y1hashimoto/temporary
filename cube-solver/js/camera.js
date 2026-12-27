@@ -290,11 +290,12 @@
       if (opts.calibrated) return { seeds: palLab };
       return {};
     };
-    const s1 = applyGain(samples, gainFromAll(samples, palette), 0.5);
+    // 見本色がこのカメラ・照明で登録したものなら、色かぶり補正はかけない (補正すると見本色と合わなくなる)
+    const s1 = opts.calibrated ? samples : applyGain(samples, gainFromAll(samples, palette), 0.5);
     const labs1 = s1.map(rgbToLab);
     const r1 = bestPartition(labs1, per, palette, seedsFor(labs1));
     const whiteIdx = r1.labels.map((l, i) => l === 0 ? i : -1).filter(i => i >= 0);
-    const gain = gainFromWhite(samples, whiteIdx);
+    const gain = opts.calibrated ? [1, 1, 1] : gainFromWhite(samples, whiteIdx);
     const s2 = applyGain(samples, gain, 1.0);
     const labs2 = s2.map(rgbToLab);
     const r2 = bestPartition(labs2, per, palette, seedsFor(labs2));
@@ -328,7 +329,7 @@
     for (const f of keys) for (const s of faces[f]) { all.push(s); owner.push(f); }
     if (!all.length) return { labels: {}, gain: [1, 1, 1] };
     // 枚数が少ないうちはグレーワールド補正を弱める
-    const strength = 0.5 * Math.min(1, all.length / (6 * per));
+    const strength = opts.calibrated ? 0 : 0.5 * Math.min(1, all.length / (6 * per));
     const gain = gainFromAll(all, palette);
     const labs = applyGain(all, gain, strength).map(rgbToLab);
     const palLab = palette.map(h => rgbToLab(hexToRgb(h)));
@@ -404,125 +405,6 @@
     return { bright: bright / samples.length, dark: dark / samples.length };
   }
 
-  // ---- 読み取り前の「6 色チェック」 ----
-  // キューブを動かして見せてもらいながらステッカー色を集め、6 つのまとまりに分ける。
-  // 6 つがはっきり分かれて、それぞれ十分な枚数が集まったら complete。
-  function rndSeeded(n) { const x = Math.sin(n + 1) * 43758.5453; return x - Math.floor(x); }
-  function ColorDiscovery(palette) {
-    this.palette = palette;
-    this.pool = []; this.max = 720;
-    this.centers = null; this.stableRuns = 0; this.result = { found: [], complete: false, clusters: [] };
-  }
-  ColorDiscovery.prototype.add = function (samples) {
-    for (const s of samples) {
-      // 白飛びした色付きステッカーは色相が変わってしまうので使わない (白っぽいものは残す)
-      this.pool.push(s);
-    }
-    if (this.pool.length > this.max) this.pool.splice(0, this.pool.length - this.max);
-    return this.update();
-  };
-  // 色付きのまとまり同士の距離 (色相を主、明度・彩度を従)
-  function clusterCenter(items, feats) {
-    let x = 0, y = 0, L = 0, C = 0;
-    for (const i of items) { const f = feats[i]; x += Math.cos(f.h * Math.PI / 180); y += Math.sin(f.h * Math.PI / 180); L += f.L; C += f.C; }
-    let h = Math.atan2(y, x) * 180 / Math.PI; if (h < 0) h += 360;
-    return { h, L: L / items.length, C: C / items.length };
-  }
-  // まとまり (最大 8 個) に、互いに異なる色ラベル (1..5) を総距離最小で付ける。余るまとまりには -1 (名前なし)
-  function assignColorNames(labs, palLab, counts) {
-    const k = labs.length; let best = null, bestCost = Infinity;
-    const used = new Array(6).fill(false), cur = new Array(k);
-    const maxC = Math.max(1, ...counts);
-    const rec = (i, cost) => {
-      if (cost >= bestCost) return;
-      if (i === k) { bestCost = cost; best = cur.slice(); return; }
-      for (let l = 1; l <= 5; l++) { if (used[l]) continue; used[l] = true; cur[i] = l; rec(i + 1, cost + labDist(labs[i], palLab[l])); used[l] = false; }
-      // 名前を付けない (枚数が多いまとまりほど付けないコストが高い)
-      cur[i] = -1; rec(i + 1, cost + 30 + 40 * counts[i] / maxC);
-    };
-    rec(0, 0); return best || [];
-  }
-  ColorDiscovery.prototype.update = function () {
-    const pool = this.pool;
-    const empty = { found: new Array(6).fill(null), clusters: [], complete: false, progress: 0 };
-    if (pool.length < 24) return this.result = empty;
-    const need = Math.max(8, Math.round(pool.length * 0.015));
-    // 1) 白: 彩度/明度 比が低いもの。しきい値は分布のいちばん大きな切れ目 (0.4 以下) に合わせる
-    const splitWhite = labs => {
-      const sat = labs.map(l => chromaOf(l) / Math.max(l[0], 20));
-      const sorted = sat.slice().sort((a, b) => a - b);
-      let thr = 0.3, gap = 0;
-      for (let i = 1; i < sorted.length; i++) { const a = sorted[i - 1], b = sorted[i]; if (a >= 0.08 && b <= 0.6 && b - a > gap) { gap = b - a; thr = (a + b) / 2; } }
-      thr = Math.min(0.4, Math.max(0.2, gap > 0.06 ? thr : 0.3));
-      const whiteIdx = [], colorIdx = [];
-      labs.forEach((l, i) => (sat[i] < thr ? whiteIdx : colorIdx).push(i));
-      return { whiteIdx, colorIdx };
-    };
-    let labs = pool.map(rgbToLab);
-    let { whiteIdx, colorIdx } = splitWhite(labs);
-    // 白が見つかっていれば、白が無彩色になるように全体の色かぶりを補正してから色を分ける
-    let gain = [1, 1, 1];
-    if (whiteIdx.length >= need) {
-      const m = [0, 0, 0]; for (const i of whiteIdx) { m[0] += pool[i][0]; m[1] += pool[i][1]; m[2] += pool[i][2]; }
-      const w = m.map(v => v / whiteIdx.length), avg = (w[0] + w[1] + w[2]) / 3;
-      gain = w.map(v => Math.max(0.6, Math.min(1.7, avg / Math.max(1, v))));
-      labs = pool.map(s => rgbToLab([Math.min(255, s[0] * gain[0]), Math.min(255, s[1] * gain[1]), Math.min(255, s[2] * gain[2])]));
-      ({ whiteIdx, colorIdx } = splitWhite(labs));
-    }
-    // 2) 色付き: 近いものをまとめる (しきい値クラスタリング) → 近いまとまり同士を併合
-    const feats = labs.map(l => ({ h: hueOf(l), L: l[0], C: chromaOf(l) }));
-    // 色付き: 色相を主にした距離で近いものをまとめ、近いまとまり同士を併合する。
-    // 明るさ・鮮やかさの違い (面の向きや影) は軽く扱い、色相の違い (赤と橙、黄と緑) で分ける
-    const dDisc = (a, b) => { const dh = hueDiff(a.h, b.h); return Math.sqrt(dh * dh + Math.pow((a.L - b.L) * 0.5, 2) + Math.pow((a.C - b.C) * 0.3, 2)); };
-    const T1 = 7, T2 = 11;
-    let clusters = [];
-    for (const i of colorIdx) {
-      let best = -1, bd = Infinity;
-      for (let k = 0; k < clusters.length; k++) { const d = dDisc(feats[i], clusters[k].c); if (d < bd) { bd = d; best = k; } }
-      if (best >= 0 && bd < T1) { clusters[best].items.push(i); if (clusters[best].items.length % 4 === 0) clusters[best].c = clusterCenter(clusters[best].items, feats); }
-      else clusters.push({ items: [i], c: { ...feats[i] } });
-    }
-    for (const cl of clusters) cl.c = clusterCenter(cl.items, feats);
-    for (let guard = 0; guard < 200; guard++) {
-      let bi = -1, bj = -1, bd = Infinity;
-      for (let i = 0; i < clusters.length; i++) for (let j = i + 1; j < clusters.length; j++) { const d = dDisc(clusters[i].c, clusters[j].c); if (d < bd) { bd = d; bi = i; bj = j; } }
-      if (bi < 0 || bd >= T2) break;
-      clusters[bi].items = clusters[bi].items.concat(clusters[bj].items); clusters[bi].c = clusterCenter(clusters[bi].items, feats); clusters.splice(bj, 1);
-    }
-    for (const cl of clusters) cl.sep = Math.min(...clusters.map(o => o === cl ? Infinity : dDisc(cl.c, o.c)));
-    clusters.sort((a, b) => b.items.length - a.items.length);
-    const major = clusters.filter(cl => cl.items.length >= need).slice(0, 8);
-    const meanLab = items => { const m = [0, 0, 0]; for (const i of items) { m[0] += labs[i][0]; m[1] += labs[i][1]; m[2] += labs[i][2]; } return m.map(v => v / items.length); };
-    // 3) 名前付け: 白があれば白を基準に色かぶりを補正してから、見本色に 1 対 1 対応
-    const palLab = this.palette.map(h => rgbToLab(hexToRgb(h)));
-    const whiteOk = whiteIdx.length >= need;
-    const majorLab = major.map(cl => meanLab(cl.items)); // 補正後の色 (名前付け用)
-    const corrected = majorLab;
-    // 表示・見本用には補正前 (カメラに映ったままの) 色を使う
-    const rawMean = items => { const m = [0, 0, 0]; for (const i of items) { m[0] += pool[i][0]; m[1] += pool[i][1]; m[2] += pool[i][2]; } return rgbToHex(m.map(v => v / items.length)); };
-    const names = assignColorNames(corrected, palLab, major.map(cl => cl.items.length));
-    const found = new Array(6).fill(null);
-    const out = [];
-    if (whiteOk) { found[0] = { lab: meanLab(whiteIdx), hex: rawMean(whiteIdx), count: whiteIdx.length, label: 0 }; out.push(found[0]); }
-    major.forEach((cl, k) => {
-      // 名前が付かなかった / 付けた名前の見本色から遠すぎるまとまり (影や背景など) は数えない
-      const o = { lab: majorLab[k], hex: rawMean(cl.items), count: cl.items.length, label: names[k], dist: names[k] >= 0 ? labDist(corrected[k], palLab[names[k]]) : -1 };
-      out.push(o);
-      if (names[k] < 0 || o.dist > 55) return;
-      found[names[k]] = o;
-    });
-    const nFound = found.filter(Boolean).length;
-    this.stableRuns = (nFound === 6 && this.lastFound === 6) ? this.stableRuns + 1 : 0;
-    this.lastFound = nFound;
-    const complete = nFound === 6 && pool.length >= 150 && this.stableRuns >= 2;
-    return this.result = { found, clusters: out, complete, progress: Math.min(1, (nFound / 6) * 0.8 + Math.min(1, pool.length / 150) * 0.2), gain, extra: clusters.length - major.length };
-  };
-  // 確認済みの 6 色から見本色 (hex 6 つ、ラベル順) を作る
-  ColorDiscovery.prototype.palette6 = function () {
-    const r = this.result; if (!r || !r.found || r.found.some(x => !x)) return null;
-    return r.found.map(cl => cl.hex);
-  };
-
   // ---- 斜めから 3 面まとめて読む (2 枚モード) ----
   // 六角形のテンプレート: 中心 (cx, cy)、横幅の半分 w、上面の潰れ具合 k (1 = 等角投影)
   function isoHexagon(cx, cy, w, k) {
@@ -575,6 +457,36 @@
   }
 
   // 1 面分のライブプレビュー用: パレット(または実測色)に最も近いラベル
+  // 枠の中央 (一辺 size×frac の正方形) の中央値色。6 色の登録で「いま合わせているステッカー」の色を取る
+  function sampleCenter(ctx, square, frac) {
+    const w = Math.max(2, square.size * (frac || 0.2));
+    const x0 = Math.round(square.x + (square.size - w) / 2), y0 = Math.round(square.y + (square.size - w) / 2);
+    const d = ctx.getImageData(x0, y0, Math.round(w), Math.round(w)).data;
+    const r = [], g = [], b = [];
+    for (let i = 0; i < d.length; i += 4) { r.push(d[i]); g.push(d[i + 1]); b.push(d[i + 2]); }
+    const med = v => { v.sort((p, q) => p - q); return v[v.length >> 1]; };
+    return [med(r), med(g), med(b)];
+  }
+  // 登録した色 (rgb) が期待する名前 (0 白 1 赤 2 緑 3 黄 4 橙 5 青) としてありえるか。
+  // 大きな取り違え (緑を白として登録など) だけを止める、ゆるい判定。戻り値 {ok, nearest}
+  const NAME_HUE = { 1: 35, 2: 140, 3: 95, 4: 60, 5: 285 }; // Lab 色相のおおよその中心
+  function plausibleAs(rgb, expected) {
+    const lab = rgbToLab(rgb), C = chromaOf(lab), h = hueOf(lab);
+    let nearest = 0, bd = Infinity;
+    for (const k of [1, 2, 3, 4, 5]) { const d = hueDiff(h, NAME_HUE[k]); if (d < bd) { bd = d; nearest = k; } }
+    if (C < 18) nearest = 0;
+    const L = lab[0];
+    if (expected === 0) return { ok: C < 38 && L >= 50, nearest };
+    if (expected === 3 && L < 45) return { ok: false, nearest }; // 黄色は明るいはず (暗い茶色は黄色ではない)
+    return { ok: C >= 12 && hueDiff(h, NAME_HUE[expected]) <= 55, nearest };
+  }
+  // 登録した 6 色が互いに区別できるか: 最も近い 2 色とその距離
+  function paletteCheck(hexes) {
+    const labs = hexes.map(h => rgbToLab(hexToRgb(h)));
+    let min = Infinity, pair = null;
+    for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) { const d = labDist(labs[i], labs[j]); if (d < min) { min = d; pair = [i, j]; } }
+    return { min, pair };
+  }
   function nearestLabels(samples, refHex) {
     const refs = refHex.map(h => rgbToLab(hexToRgb(h)));
     return samples.map(s => {
@@ -613,5 +525,5 @@
     this.video.srcObject = null;
   };
 
-  root.ColorScan = { rgbToLab, labDist, hexToRgb, rgbToHex, sampleGrid, classify, classifyPartial, calibrate, autoFit, exposureCheck, nearestLabels, CameraFeed, ColorDiscovery, isoHexagon, ISO_VIEWS, isoCells, samplePoints };
+  root.ColorScan = { rgbToLab, labDist, hexToRgb, rgbToHex, sampleGrid, sampleCenter, plausibleAs, paletteCheck, classify, classifyPartial, calibrate, autoFit, exposureCheck, nearestLabels, CameraFeed, isoHexagon, ISO_VIEWS, isoCells, samplePoints };
 })(typeof self !== 'undefined' ? self : globalThis);

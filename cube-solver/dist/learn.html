@@ -162,9 +162,12 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
 .swatch.found { border-style: solid; color: var(--ink); cursor: pointer; }
 .swatch.found i { background-image: none; }
 .swatch b { margin-left: auto; color: var(--good); }
+.swatch.current { border: 2px solid var(--accent); color: var(--ink); }
+.swatch b.now { color: var(--accent); }
+.color-warn { color: var(--warn); font-weight: 500; margin: 6px 0; }
+.btn.warn { border-color: var(--warn); color: var(--warn); }
 .progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
 .progress i { display: block; height: 100%; width: 0; background: var(--good); transition: width 0.2s; }
-.rename-menu { margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
 .sticker.fixed { outline: 3px dashed var(--accent); outline-offset: -3px; }
 
 /* そろえかた教室: 子ども向けに文字と部品を大きめに */

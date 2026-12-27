@@ -38,7 +38,7 @@
     autoCapture: true, autoFit: true,
     scanPhase: 'colors',     // colors (6 色の確認) → faces (1 面ずつ) / iso (斜めから 2 枚)
     scanMode: 'faces',
-    disc: null, namePerm: [0, 1, 2, 3, 4, 5],
+    reg: null,               // 6 色の登録 {idx, colors[6], window, cooldown, lastReg, moved, live, pending}
     iso: { idx: 1, offset: { x: 0, y: 0 }, w: 0.3, k: 0.8 },
     ranked: null, fixed: null,
     fitSquare: null,        // 自動調整後の枠 (ソース座標)
@@ -139,7 +139,7 @@
     app.scans = {}; app.samples = {}; app.measured = null; app.faceIdx = 0; app.photoImage = null; app.squareOffset = { x: 0, y: 0 };
     app.fitSquare = null; app.live = { labels: null, stable: 0, lastKey: '', cooldown: 0, movedSince: true, exposure: null };
     app.ranked = null; app.fixed = null; app.iso.idx = 1; app.iso.offset = { x: 0, y: 0 };
-    app.disc = new CS.ColorDiscovery(DEFAULT_PALETTE); app.namePerm = [0, 1, 2, 3, 4, 5];
+    app.reg = newReg();
     showView('scan');
     if (!hintR || hintR.N !== app.N) { hintR = new window.Renderer($('hint-canvas'), app.N, { interactive: false, faceLabels: true, palette: app.palette }); }
     hintR.setPalette(app.palette);
@@ -173,54 +173,82 @@
     app.live.window = []; app.live.stable = 0; app.live.cooldown = 4;
     updateScanUI();
   }
-  // 6 色チェックの表示
+  // ---- 6 色の登録: 白 → 赤 → 緑 → 黄 → 橙 → 青 の順に、その色のステッカーを枠の中央に合わせてもらう ----
+  function newReg() { return { idx: 0, colors: [null, null, null, null, null, null], window: [], cooldown: 0, lastReg: null, moved: true, live: null, pending: null }; }
+  const REG_WINDOW = 6, REG_DEV = 18;
+  function nextUnregistered(reg, from) { for (let k = 0; k < 6; k++) { const l = (from + k) % 6; if (!reg.colors[l]) return l; } return -1; }
   function renderSwatches() {
-    const r = app.disc ? app.disc.result : null;
+    const reg = app.reg; if (!reg) return;
     const box = $('swatches'); box.innerHTML = '';
     let n = 0;
     for (let l = 0; l < 6; l++) {
-      const name = app.namePerm[l];
-      const f = r && r.found ? r.found[l] : null;
-      const el = document.createElement('button'); el.type = 'button'; el.className = 'swatch' + (f ? ' found' : '');
-      el.innerHTML = `<i style="background:${f ? f.hex : 'transparent'}"></i><span>${COLOR_NAMES[name]}</span>${f ? '<b>✓</b>' : ''}`;
-      if (f) { n++; el.addEventListener('click', () => renameSwatch(l)); }
+      const c = reg.colors[l];
+      const el = document.createElement('button'); el.type = 'button'; el.dataset.l = l;
+      el.className = 'swatch' + (c ? ' found' : '') + (l === reg.idx ? ' current' : '');
+      const preview = !c && l === reg.idx && reg.live ? `rgb(${reg.live.map(Math.round).join(',')})` : (c || 'transparent');
+      el.innerHTML = `<i style="background:${preview}"></i><span>${COLOR_NAMES[l]}</span>${c ? '<b>✓</b>' : (l === reg.idx ? '<b class="now">←</b>' : '')}`;
+      if (c) n++;
+      el.addEventListener('click', () => { reg.idx = l; reg.window = []; reg.pending = null; reg.moved = true; renderSwatches(); });
       box.appendChild(el);
     }
-    $('color-progress').style.width = Math.round((r && r.progress ? r.progress : 0) * 100) + '%';
     const ok = n === 6;
     $('btn-colors-ok').disabled = !ok;
+    const warnEl = $('color-warn'); let warn = '';
+    if (ok) {
+      const chk = CS.paletteCheck(reg.colors);
+      if (chk.min < 14) warn = `${COLOR_NAMES[chk.pair[0]]}と${COLOR_NAMES[chk.pair[1]]}の色がとても似ています。読み取りで取り違えやすいので、照明や角度を変えて、その色をタップして登録し直すのがおすすめです。`;
+    }
+    if (reg.pending && reg.idx >= 0) {
+      const p = CS.plausibleAs(reg.pending, reg.idx);
+      warn = `いま合わせている色は「${COLOR_NAMES[reg.idx]}」ではなさそうです（${COLOR_NAMES[p.nearest]}に見えます）。「${COLOR_NAMES[reg.idx]}」のステッカーを合わせ直すか、これでよければ下のボタンで登録してください。`;
+      $('btn-colors-force').textContent = `これを「${COLOR_NAMES[reg.idx]}」として登録する`;
+    }
+    warnEl.textContent = warn; warnEl.classList.toggle('hidden', !warn);
+    $('btn-colors-force').classList.toggle('hidden', !reg.pending);
     $('color-check-text').textContent = ok
-      ? (r.complete ? '6 色すべてを確認しました。色の名前が合っていれば「この 6 色で読み取りを始める」を押してください。' : '6 色が見えました。もう少し回して安定させるか、このまま始めてください。')
-      : `キューブをゆっくり回して、6 色すべてを枠の中に映してください（${n} / 6 色）。`;
+      ? '6 色を登録しました。色が合っていれば「この 6 色で読み取りを始める」を押してください（登録し直したい色はタップ）。'
+      : `「${COLOR_NAMES[reg.idx]}」のステッカーを、枠のまんなかの丸に合わせてください（3×3 ならセンターがおすすめ）。色が安定すると自動で登録して、次の色に進みます（${n} / 6 色）。`;
     $('btn-colors-skip').textContent = app.calibrated[app.N] ? '前回の色で始める' : '見本色のまま始める';
   }
-  // 見つかった色の名前を付け替える (2 つの名前を入れ替える)
-  function renameSwatch(l) {
-    const menu = $('rename-menu'); menu.innerHTML = '';
-    const title = document.createElement('p'); title.className = 'note'; title.textContent = 'この色の正しい名前は？'; menu.appendChild(title);
-    const row = document.createElement('div'); row.className = 'btnrow';
-    for (let m = 0; m < 6; m++) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = COLOR_NAMES[m];
-      b.addEventListener('click', () => {
-        const cur = app.namePerm[l]; const other = app.namePerm.indexOf(m);
-        app.namePerm[l] = m; if (other >= 0) app.namePerm[other] = cur;
-        menu.classList.add('hidden'); renderSwatches();
-      });
-      row.appendChild(b);
-    }
-    const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'btn ghost'; cancel.textContent = 'やめる'; cancel.addEventListener('click', () => menu.classList.add('hidden')); row.appendChild(cancel);
-    menu.appendChild(row); menu.classList.remove('hidden');
+  // 毎フレーム: 枠の中央の色 rgb を見て、安定したら登録する
+  function registerTick(rgb) {
+    const reg = app.reg; if (!reg || reg.idx < 0 || reg.idx > 5) return;
+    reg.live = rgb;
+    if (reg.cooldown > 0) { reg.cooldown--; reg.window = []; return; }
+    // 直前に登録したステッカーから十分色が変わるまで (別のステッカーを合わせるまで) は数えない
+    if (!reg.moved) { if (reg.lastReg && Math.hypot(rgb[0] - reg.lastReg[0], rgb[1] - reg.lastReg[1], rgb[2] - reg.lastReg[2]) > 40) reg.moved = true; else { reg.window = []; return; } }
+    reg.window.push(rgb);
+    if (reg.window.length > REG_WINDOW) reg.window.shift();
+    if (reg.window.length < REG_WINDOW) return;
+    const med = [0, 1, 2].map(k => { const v = reg.window.map(s => s[k]).sort((a, b) => a - b); return v[v.length >> 1]; });
+    let maxDev = 0; for (const f of reg.window) maxDev = Math.max(maxDev, Math.hypot(f[0] - med[0], f[1] - med[1], f[2] - med[2]));
+    if (maxDev > REG_DEV) return;
+    // 大きな取り違え (緑を白として登録など) は止めて、人に確認してもらう
+    if (!CS.plausibleAs(med, reg.idx).ok) { if (!reg.pending) { reg.pending = med; renderSwatches(); } return; }
+    registerColor(med);
+  }
+  function registerColor(rgb) {
+    const reg = app.reg;
+    reg.colors[reg.idx] = CS.rgbToHex(rgb.map(Math.round));
+    reg.lastReg = rgb; reg.moved = false; reg.cooldown = 6; reg.window = []; reg.pending = null;
+    const nxt = nextUnregistered(reg, reg.idx + 1);
+    reg.idx = nxt;
+    if (navigator.vibrate) { try { navigator.vibrate(40); } catch (e) { /* ignore */ } }
+    flash();
+    renderSwatches();
+    if (nxt < 0) toast('6 色を登録しました');
   }
   function confirmColors(usePalette) {
     if (usePalette) {
-      const r = app.disc.result; const pal = new Array(6);
-      for (let l = 0; l < 6; l++) pal[app.namePerm[l]] = r.found[l].hex;
-      app.palettes[app.N] = pal; app.calibrated[app.N] = true; savePrefs();
+      const reg = app.reg;
+      if (!reg || reg.colors.some(c => !c)) { toast('6 色すべてを登録してください'); return; }
+      app.palettes[app.N] = reg.colors.slice(); app.calibrated[app.N] = true; savePrefs();
       if (hintR) hintR.setPalette(app.palette);
       toast('6 色を登録しました。面の読み取りを始めます。');
     }
     setScanPhase(app.scanMode);
   }
+  $('btn-colors-force').addEventListener('click', () => { const reg = app.reg; if (reg && reg.pending && reg.idx >= 0) registerColor(reg.pending); });
   $('btn-colors-ok').addEventListener('click', () => confirmColors(true));
   $('btn-colors-skip').addEventListener('click', () => confirmColors(false));
   for (const b of document.querySelectorAll('#scan-mode .seg')) {
@@ -362,11 +390,34 @@
       app.lastSamples = samples;
       labels = (app.calibrating || colorsPhase) ? new Array(N * N).fill(currentFace()) : liveLabels(samples)[currentFace()];
       app.live.exposure = CS.exposureCheck(samples);
-      if (colorsPhase && app.mode === 'live' && app.live.present !== false) { app.disc.add(samples); renderSwatches(); }
+      if (colorsPhase && app.mode === 'live') {
+        const wctx = drawSourceToWork(src);
+        const c = CS.sampleCenter(wctx, scaled(squareIn(src), wctx.k), 0.16);
+        // キューブが枠に入っていないとき (背景だけ) は登録しない
+        if (app.live.present === false) { app.reg.window = []; app.reg.live = null; } else registerTick(c);
+        renderSwatches();
+      }
     } catch (e) { /* クロスオリジン等 */ }
     const sq = squareIn(src), dr = displayRect(src);
     const X = dr.x + sq.x * dr.scale, Y = dr.y + sq.y * dr.scale, S = sq.size * dr.scale;
     const cell = S / N;
+    // 6 色の登録中: 枠の中央に「ここに合わせる」丸を描く
+    if (colorsPhase) {
+      const reg = app.reg, rr = S * 0.11;
+      ctx.beginPath(); ctx.arc(X + S / 2, Y + S / 2, rr, 0, Math.PI * 2);
+      ctx.strokeStyle = reg && reg.pending ? 'rgba(255,120,80,0.95)' : 'rgba(255,255,255,0.95)'; ctx.lineWidth = 3; ctx.stroke();
+      if (reg && reg.idx >= 0) {
+        ctx.fillStyle = 'rgba(0,0,0,0.55)'; const label = COLOR_NAMES[reg.idx] + ' をここに';
+        ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+        const tw = ctx.measureText(label).width + 12;
+        roundRect(ctx, X + S / 2 - tw / 2, Y + S / 2 + rr + 6, tw, 22, 6); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.fillText(label, X + S / 2, Y + S / 2 + rr + 22);
+        // 登録までの進み具合
+        if (reg.window.length) { ctx.strokeStyle = 'rgba(80,220,120,0.9)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(X + S / 2, Y + S / 2, rr + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, reg.window.length / REG_WINDOW)); ctx.stroke(); }
+      }
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2; ctx.strokeRect(X, Y, S, S);
+      return;
+    }
     // 認識した色をマスに重ねる (キャリブレーション中は実測色をそのまま)
     if (labels) {
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
@@ -493,7 +544,6 @@
     if (full && maxDev <= MAX_DEV) {
       // 先に状態を切り替えてから確定する (確定処理の中で再描画 → この関数が再び呼ばれるため)
       lv.capturedSamples = med; lv.movedSince = false; lv.stable = 0; lv.cooldown = 8; lv.window = []; lv.absent = 0;
-      if (window.__dbg) window.__dbg.push({ t: performance.now() | 0, ev: 'capture', face: currentFace(), mean: med.map(c => Math.round((c[0] + c[1] + c[2]) / 3)).join(',') });
       captureFace(med);
       if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) { /* ignore */ } }
       flash();
@@ -949,7 +999,7 @@
     }
     window.addEventListener('resize', () => { if (solveR) solveR.render(); if (hintR) hintR.render(); });
   }
-  window.__dbg = { player, stateAt, get solveR() { return solveR; } }; window.__app = app; // デバッグ/テスト用
+  window.__dbg = { player, stateAt, get solveR() { return solveR; } }; window.__app = app; app.__cur = currentFace; // デバッグ/テスト用
   const hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) hot.snapshot(() => ({ N: app.N, scans: allScanned() ? app.scans : null, palettes: app.palettes, calibrated: app.calibrated }));
   if (hot && hot.ready) hot.ready(d => boot(d || {})); else boot({});
