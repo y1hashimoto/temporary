@@ -6209,6 +6209,22 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
     const how = mv.amount === 1 ? 'その面から見て時計回りに 90°' : mv.amount === 2 ? '180°' : 'その面から見て反時計回りに 90°';
     return what + how;
   }
+  function scrollListTo(el) {
+    const box = $('phases');
+    const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop, bottom = top + el.offsetHeight;
+    if (top < box.scrollTop + 8) box.scrollTop = Math.max(0, top - 8);
+    else if (bottom > box.scrollTop + box.clientHeight - 8) box.scrollTop = bottom - box.clientHeight + 8;
+  }
+  // スマホ (縦並び) でキューブが画面から外れていたら、キューブが見える位置までページを戻す
+  function keepCubeVisible() {
+    const cv = $('solve-canvas');
+    const r = cv.getBoundingClientRect();
+    const topbar = document.querySelector('.topbar');
+    const minY = (topbar ? topbar.getBoundingClientRect().bottom : 0) + 4;
+    if (r.top >= minY && r.bottom <= window.innerHeight) return;
+    const y = window.scrollY + r.top - minY;
+    try { window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); } catch (e) { window.scrollTo(0, Math.max(0, y)); }
+  }
   function updatePlayerUI(animatingMove) {
     const total = player.moves.length;
     const i = player.index;
@@ -6233,7 +6249,9 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
       const start = +p.dataset.start, count = p.querySelectorAll('.mv').length;
       p.classList.toggle('current', showIdx >= start && showIdx < start + count);
     }
-    if (curEl && curEl.scrollIntoView) { try { curEl.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* ignore */ } }
+    // 手順リストの中だけをスクロールする (scrollIntoView はページ全体も動かしてしまい、スマホでキューブが画面外に出るため)
+    if (curEl) scrollListTo(curEl);
+    keepCubeVisible();
     $('btn-prev').disabled = i <= 0; $('btn-first').disabled = i <= 0;
     $('btn-next').disabled = i >= total;
   }
