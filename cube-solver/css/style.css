@@ -152,9 +152,22 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
 .swatch.found i { background-image: none; }
 .swatch b { margin-left: auto; color: var(--good); }
 .swatch.current { border: 2px solid var(--accent); color: var(--ink); }
+/* 6 色の登録中: カメラ映像の下端に重ねる小さな色見本 (スマホでも映像と同時に見える) */
+.reg-strip { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 6px 6px; background: linear-gradient(to top, rgba(0,0,0,0.8), rgba(0,0,0,0.6) 75%, rgba(0,0,0,0)); color: #fff; }
+.reg-strip .reg-text { font-size: 0.8rem; line-height: 1.25; margin: 0 0 4px; text-shadow: 0 1px 2px rgba(0,0,0,0.6); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.reg-strip .reg-row { display: flex; gap: 5px; }
+.reg-strip .rs { flex: 1; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 3px; padding: 4px 2px; border-radius: 8px; border: 2px solid transparent; background: rgba(255,255,255,0.12); color: #fff; font: inherit; font-size: 0.78rem; line-height: 1; }
+.reg-strip .rs i { width: 20px; height: 20px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.5); background: transparent; display: block; flex: none; }
+.reg-strip .rs.found i { border-color: rgba(255,255,255,0.8); }
+.reg-strip .rs.current { border-color: #ffd54a; background: rgba(255,213,74,0.25); }
+.reg-strip .rs b { font-size: 0.75rem; color: #8ef0a6; }
+.reg-strip .rs b.now { color: #ffd54a; }
+.camera-box.registering { aspect-ratio: 1 / 1; max-height: 62vh; }
 .swatch b.now { color: var(--accent); }
 .color-warn { color: var(--warn); font-weight: 500; margin: 6px 0; }
 .btn.warn { border-color: var(--warn); color: var(--warn); }
+.btn.small { padding: 6px 10px; font-size: 0.85rem; }
+.reg-strip .btn.warn { background: rgba(0,0,0,0.5); color: #ffb48a; border-color: #ffb48a; padding: 3px 8px; font-size: 0.8rem; }
 .progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
 .progress i { display: block; height: 100%; width: 0; background: var(--good); transition: width 0.2s; }
 .sticker.fixed { outline: 3px dashed var(--accent); outline-offset: -3px; }
