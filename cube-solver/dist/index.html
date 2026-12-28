@@ -163,9 +163,22 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
 .swatch.found i { background-image: none; }
 .swatch b { margin-left: auto; color: var(--good); }
 .swatch.current { border: 2px solid var(--accent); color: var(--ink); }
+/* 6 色の登録中: カメラ映像の下端に重ねる小さな色見本 (スマホでも映像と同時に見える) */
+.reg-strip { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 6px 6px; background: linear-gradient(to top, rgba(0,0,0,0.8), rgba(0,0,0,0.6) 75%, rgba(0,0,0,0)); color: #fff; }
+.reg-strip .reg-text { font-size: 0.8rem; line-height: 1.25; margin: 0 0 4px; text-shadow: 0 1px 2px rgba(0,0,0,0.6); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.reg-strip .reg-row { display: flex; gap: 5px; }
+.reg-strip .rs { flex: 1; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 3px; padding: 4px 2px; border-radius: 8px; border: 2px solid transparent; background: rgba(255,255,255,0.12); color: #fff; font: inherit; font-size: 0.78rem; line-height: 1; }
+.reg-strip .rs i { width: 20px; height: 20px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.5); background: transparent; display: block; flex: none; }
+.reg-strip .rs.found i { border-color: rgba(255,255,255,0.8); }
+.reg-strip .rs.current { border-color: #ffd54a; background: rgba(255,213,74,0.25); }
+.reg-strip .rs b { font-size: 0.75rem; color: #8ef0a6; }
+.reg-strip .rs b.now { color: #ffd54a; }
+.camera-box.registering { aspect-ratio: 1 / 1; max-height: 62vh; }
 .swatch b.now { color: var(--accent); }
 .color-warn { color: var(--warn); font-weight: 500; margin: 6px 0; }
 .btn.warn { border-color: var(--warn); color: var(--warn); }
+.btn.small { padding: 6px 10px; font-size: 0.85rem; }
+.reg-strip .btn.warn { background: rgba(0,0,0,0.5); color: #ffb48a; border-color: #ffb48a; padding: 3px 8px; font-size: 0.8rem; }
 .progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
 .progress i { display: block; height: 100%; width: 0; background: var(--good); transition: width 0.2s; }
 .sticker.fixed { outline: 3px dashed var(--accent); outline-offset: -3px; }
@@ -192,7 +205,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
     <details class="help">
       <summary>使い方</summary>
       <ol>
-        <li>サイズを選び、まず<strong>白 → 赤 → 緑 → 黄 → 橙 → 青の順に、その色のステッカーを枠のまんなかの丸に合わせます</strong>（3×3 ならセンターがおすすめ）。色が安定すると自動で登録され、6 色そろったら読み取りを始めます。</li>
+        <li>サイズを選び、まず<strong>白 → 赤 → 緑 → 黄 → 橙 → 青の順に、その色のステッカーを映像の中の丸に合わせます</strong>（3×3 ならセンターがおすすめ）。色が安定すると自動で登録され、6 色そろったら読み取りを始めます。</li>
         <li>「1 面ずつ読む」では面を枠に合わせてカメラに向けると、色が安定したときに<strong>自動で読み取って次の面に進みます</strong>。持ち方を変えないのがコツです。「斜めから 2 枚で読む」では、斜め上から 1 枚と裏返して 1 枚の 2 回で 6 面を読みます。</li>
         <li>読み取り結果を確認し、違う色があればタップして直します。色の枚数が合わないときは怪しいマスを自動で修正して点線で示します。確認した 6 色はお使いのキューブの色として覚えて、次回の認識に使います。</li>
         <li>「解法を計算」を押すと手順が表示され、3D アニメーションで 1 手ずつ再生できます。</li>
@@ -216,6 +229,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
           <canvas id="photo-canvas" class="hidden"></canvas>
           <canvas id="overlay"></canvas>
           <div class="camera-msg hidden" id="camera-msg"></div>
+          <div class="reg-strip hidden" id="reg-strip"></div>
         </div>
         <p class="scan-warn hidden" id="scan-warn"></p>
         <div class="btnrow">
@@ -235,7 +249,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
       <div class="scan-right">
         <div class="color-check" id="color-check">
           <h3>① 6 色の登録</h3>
-          <p class="note" id="color-check-text">「白」のステッカーを、枠のまんなかの丸に合わせてください。</p>
+          <p class="note" id="color-check-text">「白」のステッカーを、映像の中の丸に合わせてください。</p>
           <div class="swatches" id="swatches"></div>
           <p class="color-warn hidden" id="color-warn"></p>
           <div class="btnrow">
@@ -243,7 +257,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
             <button class="btn primary" id="btn-colors-ok" disabled>この 6 色で読み取りを始める</button>
             <button class="btn" id="btn-colors-skip">見本色のまま始める</button>
           </div>
-          <p class="note small">白 → 赤 → 緑 → 黄 → 橙 → 青 の順に、その色のステッカー 1 枚を丸に合わせるだけです。色が安定すると自動で登録されます（登録し直したい色はタップ）。ここで登録した 6 色が、このキューブの見本色として保存されます。</p>
+          <p class="note small">白 → 赤 → 緑 → 黄 → 橙 → 青 の順に、その色のステッカー 1 枚を丸に合わせるだけです。色が安定すると自動で登録されます。映像の下の色見本をタップすると、その色を登録し直せます。ここで登録した 6 色が、このキューブの見本色として保存されます。</p>
         </div>
         <div class="face-steps" id="face-steps"></div>
         <div class="hint" id="hint-box">
@@ -5167,9 +5181,14 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
   // 1 面分のライブプレビュー用: パレット(または実測色)に最も近いラベル
   // 枠の中央 (一辺 size×frac の正方形) の中央値色。6 色の登録で「いま合わせているステッカー」の色を取る
   function sampleCenter(ctx, square, frac) {
-    const w = Math.max(2, square.size * (frac || 0.2));
-    const x0 = Math.round(square.x + (square.size - w) / 2), y0 = Math.round(square.y + (square.size - w) / 2);
-    const d = ctx.getImageData(x0, y0, Math.round(w), Math.round(w)).data;
+    const w = square.size * (frac || 0.2);
+    return sampleAt(ctx, square.x + square.size / 2, square.y + square.size / 2, w / 2);
+  }
+  // 点 (cx, cy) を中心とした一辺 2×half の正方形の中央値色
+  function sampleAt(ctx, cx, cy, half) {
+    const w = Math.max(2, Math.round(half * 2));
+    const x0 = Math.max(0, Math.round(cx - half)), y0 = Math.max(0, Math.round(cy - half));
+    const d = ctx.getImageData(x0, y0, w, w).data;
     const r = [], g = [], b = [];
     for (let i = 0; i < d.length; i += 4) { r.push(d[i]); g.push(d[i + 1]); b.push(d[i + 2]); }
     const med = v => { v.sort((p, q) => p - q); return v[v.length >> 1]; };
@@ -5233,7 +5252,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
     this.video.srcObject = null;
   };
 
-  root.ColorScan = { rgbToLab, labDist, hexToRgb, rgbToHex, sampleGrid, sampleCenter, plausibleAs, paletteCheck, classify, classifyPartial, calibrate, autoFit, exposureCheck, nearestLabels, CameraFeed, isoHexagon, ISO_VIEWS, isoCells, samplePoints };
+  root.ColorScan = { rgbToLab, labDist, hexToRgb, rgbToHex, sampleGrid, sampleCenter, sampleAt, plausibleAs, paletteCheck, classify, classifyPartial, calibrate, autoFit, exposureCheck, nearestLabels, CameraFeed, isoHexagon, ISO_VIEWS, isoCells, samplePoints };
 })(typeof self !== 'undefined' ? self : globalThis);
 
 </script>
@@ -5397,6 +5416,9 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
     app.scanPhase = phase;
     const colors = phase === 'colors', iso = phase === 'iso';
     $('color-check').classList.toggle('hidden', !colors);
+    $('reg-strip').classList.toggle('hidden', !colors);
+    $('camera-box').classList.toggle('registering', colors);
+    $('square-size').parentElement.classList.toggle('hidden', colors);
     $('face-steps').classList.toggle('hidden', colors || iso);
     $('hint-box').classList.toggle('hidden', colors);
     $('hint-canvas').classList.toggle('hidden', iso);
@@ -5415,10 +5437,20 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
   }
   // ---- 6 色の登録: 白 → 赤 → 緑 → 黄 → 橙 → 青 の順に、その色のステッカーを枠の中央に合わせてもらう ----
   function newReg() { return { idx: 0, colors: [null, null, null, null, null, null], window: [], cooldown: 0, lastReg: null, moved: true, live: null, pending: null }; }
-  const REG_WINDOW = 6, REG_DEV = 18;
+  const REG_WINDOW = 6, REG_DEV = 18, REG_Y = 0.4; // REG_Y: 登録用の丸の縦位置 (映像の高さに対する割合)
   function nextUnregistered(reg, from) { for (let k = 0; k < 6; k++) { const l = (from + k) % 6; if (!reg.colors[l]) return l; } return -1; }
   function renderSwatches() {
     const reg = app.reg; if (!reg) return;
+    // 毎フレーム呼ばれるので、構成が変わらないときは「いま映っている色」のプレビューだけ更新する (ボタンを作り直すとタップが取りこぼされる)
+    const sig = `${reg.idx}|${reg.colors.join(',')}|${reg.pending ? 1 : 0}`;
+    if (reg.sig === sig) {
+      if (reg.idx >= 0 && !reg.colors[reg.idx]) {
+        const bg = reg.live ? `rgb(${reg.live.map(Math.round).join(',')})` : 'transparent';
+        for (const el of document.querySelectorAll(`#swatches .swatch[data-l="${reg.idx}"] i, #reg-strip .rs[data-l="${reg.idx}"] i`)) el.style.background = bg;
+      }
+      return;
+    }
+    reg.sig = sig;
     const box = $('swatches'); box.innerHTML = '';
     let n = 0;
     for (let l = 0; l < 6; l++) {
@@ -5447,7 +5479,21 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
     $('btn-colors-force').classList.toggle('hidden', !reg.pending);
     $('color-check-text').textContent = ok
       ? '6 色を登録しました。色が合っていれば「この 6 色で読み取りを始める」を押してください（登録し直したい色はタップ）。'
-      : `「${COLOR_NAMES[reg.idx]}」のステッカーを、枠のまんなかの丸に合わせてください（3×3 ならセンターがおすすめ）。色が安定すると自動で登録して、次の色に進みます（${n} / 6 色）。`;
+      : `「${COLOR_NAMES[reg.idx]}」のステッカーを、映像の中の丸に合わせてください（3×3 ならセンターがおすすめ）。色が安定すると自動で登録して、次の色に進みます（${n} / 6 色）。`;
+    // カメラ映像の上に重ねる小さな色見本 (スマホで映像と同時に見えるように)
+    const strip = $('reg-strip');
+    const stripText = reg.pending && reg.idx >= 0 ? `「${COLOR_NAMES[reg.idx]}」ではなさそうです。合わせ直すか →`
+      : ok ? '6 色そろいました。下の「この 6 色で読み取りを始める」へ' : `${COLOR_NAMES[reg.idx]} のステッカーを丸に合わせてください（${n} / 6）`;
+    let html = `<p class="reg-text">${stripText}${reg.pending ? ` <button type="button" class="btn warn small" id="reg-force">「${COLOR_NAMES[reg.idx]}」として登録</button>` : ''}</p><div class="reg-row">`;
+    for (let l = 0; l < 6; l++) {
+      const c = reg.colors[l];
+      const preview = !c && l === reg.idx && reg.live ? `rgb(${reg.live.map(Math.round).join(',')})` : (c || 'transparent');
+      html += `<button type="button" class="rs${c ? ' found' : ''}${l === reg.idx ? ' current' : ''}" data-l="${l}"><i style="background:${preview}"></i><span>${COLOR_NAMES[l]}</span>${c ? '<b>✓</b>' : (l === reg.idx ? '<b class="now">▲</b>' : '<b>&nbsp;</b>')}</button>`;
+    }
+    strip.innerHTML = html + '</div>';
+    for (const b of strip.querySelectorAll('.rs')) b.addEventListener('click', () => { const l = Number(b.dataset.l); reg.idx = l; reg.window = []; reg.pending = null; reg.moved = true; renderSwatches(); });
+    const fb = strip.querySelector('#reg-force');
+    if (fb) fb.addEventListener('click', () => { if (reg.pending) registerColor(reg.pending); });
     $('btn-colors-skip').textContent = app.calibrated[app.N] ? '前回の色で始める' : '見本色のまま始める';
   }
   // 毎フレーム: 枠の中央の色 rgb を見て、安定したら登録する
@@ -5631,8 +5677,10 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
       labels = (app.calibrating || colorsPhase) ? new Array(N * N).fill(currentFace()) : liveLabels(samples)[currentFace()];
       app.live.exposure = CS.exposureCheck(samples);
       if (colorsPhase && app.mode === 'live') {
+        // 登録用の丸は映像の少し上寄り (下端に重ねる色見本と重ならないように)
         const wctx = drawSourceToWork(src);
-        const c = CS.sampleCenter(wctx, scaled(squareIn(src), wctx.k), 0.16);
+        const ww = src.w * wctx.k, wh = src.h * wctx.k;
+        const c = CS.sampleAt(wctx, ww / 2, wh * REG_Y, Math.min(ww, wh) * 0.045);
         // キューブが枠に入っていないとき (背景だけ) は登録しない
         if (app.live.present === false) { app.reg.window = []; app.reg.live = null; } else registerTick(c);
         renderSwatches();
@@ -5643,19 +5691,20 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
     const cell = S / N;
     // 6 色の登録中: 枠の中央に「ここに合わせる」丸を描く
     if (colorsPhase) {
-      const reg = app.reg, rr = S * 0.11;
-      ctx.beginPath(); ctx.arc(X + S / 2, Y + S / 2, rr, 0, Math.PI * 2);
+      const reg = app.reg;
+      const vw = src.w * dr.scale, vh = src.h * dr.scale;
+      const cx = dr.x + vw / 2, cy = dr.y + vh * REG_Y, rr = Math.min(vw, vh) * 0.07;
+      ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2);
       ctx.strokeStyle = reg && reg.pending ? 'rgba(255,120,80,0.95)' : 'rgba(255,255,255,0.95)'; ctx.lineWidth = 3; ctx.stroke();
       if (reg && reg.idx >= 0) {
         ctx.fillStyle = 'rgba(0,0,0,0.55)'; const label = COLOR_NAMES[reg.idx] + ' をここに';
         ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
         const tw = ctx.measureText(label).width + 12;
-        roundRect(ctx, X + S / 2 - tw / 2, Y + S / 2 + rr + 6, tw, 22, 6); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.fillText(label, X + S / 2, Y + S / 2 + rr + 22);
+        roundRect(ctx, cx - tw / 2, cy - rr - 30, tw, 22, 6); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.fillText(label, cx, cy - rr - 14);
         // 登録までの進み具合
-        if (reg.window.length) { ctx.strokeStyle = 'rgba(80,220,120,0.9)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(X + S / 2, Y + S / 2, rr + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, reg.window.length / REG_WINDOW)); ctx.stroke(); }
+        if (reg.window.length) { ctx.strokeStyle = 'rgba(80,220,120,0.9)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy, rr + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, reg.window.length / REG_WINDOW)); ctx.stroke(); }
       }
-      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2; ctx.strokeRect(X, Y, S, S);
       return;
     }
     // 認識した色をマスに重ねる (キャリブレーション中は実測色をそのまま)

@@ -157,6 +157,9 @@
     app.scanPhase = phase;
     const colors = phase === 'colors', iso = phase === 'iso';
     $('color-check').classList.toggle('hidden', !colors);
+    $('reg-strip').classList.toggle('hidden', !colors);
+    $('camera-box').classList.toggle('registering', colors);
+    $('square-size').parentElement.classList.toggle('hidden', colors);
     $('face-steps').classList.toggle('hidden', colors || iso);
     $('hint-box').classList.toggle('hidden', colors);
     $('hint-canvas').classList.toggle('hidden', iso);
@@ -175,10 +178,20 @@
   }
   // ---- 6 色の登録: 白 → 赤 → 緑 → 黄 → 橙 → 青 の順に、その色のステッカーを枠の中央に合わせてもらう ----
   function newReg() { return { idx: 0, colors: [null, null, null, null, null, null], window: [], cooldown: 0, lastReg: null, moved: true, live: null, pending: null }; }
-  const REG_WINDOW = 6, REG_DEV = 18;
+  const REG_WINDOW = 6, REG_DEV = 18, REG_Y = 0.4; // REG_Y: 登録用の丸の縦位置 (映像の高さに対する割合)
   function nextUnregistered(reg, from) { for (let k = 0; k < 6; k++) { const l = (from + k) % 6; if (!reg.colors[l]) return l; } return -1; }
   function renderSwatches() {
     const reg = app.reg; if (!reg) return;
+    // 毎フレーム呼ばれるので、構成が変わらないときは「いま映っている色」のプレビューだけ更新する (ボタンを作り直すとタップが取りこぼされる)
+    const sig = `${reg.idx}|${reg.colors.join(',')}|${reg.pending ? 1 : 0}`;
+    if (reg.sig === sig) {
+      if (reg.idx >= 0 && !reg.colors[reg.idx]) {
+        const bg = reg.live ? `rgb(${reg.live.map(Math.round).join(',')})` : 'transparent';
+        for (const el of document.querySelectorAll(`#swatches .swatch[data-l="${reg.idx}"] i, #reg-strip .rs[data-l="${reg.idx}"] i`)) el.style.background = bg;
+      }
+      return;
+    }
+    reg.sig = sig;
     const box = $('swatches'); box.innerHTML = '';
     let n = 0;
     for (let l = 0; l < 6; l++) {
@@ -207,7 +220,21 @@
     $('btn-colors-force').classList.toggle('hidden', !reg.pending);
     $('color-check-text').textContent = ok
       ? '6 色を登録しました。色が合っていれば「この 6 色で読み取りを始める」を押してください（登録し直したい色はタップ）。'
-      : `「${COLOR_NAMES[reg.idx]}」のステッカーを、枠のまんなかの丸に合わせてください（3×3 ならセンターがおすすめ）。色が安定すると自動で登録して、次の色に進みます（${n} / 6 色）。`;
+      : `「${COLOR_NAMES[reg.idx]}」のステッカーを、映像の中の丸に合わせてください（3×3 ならセンターがおすすめ）。色が安定すると自動で登録して、次の色に進みます（${n} / 6 色）。`;
+    // カメラ映像の上に重ねる小さな色見本 (スマホで映像と同時に見えるように)
+    const strip = $('reg-strip');
+    const stripText = reg.pending && reg.idx >= 0 ? `「${COLOR_NAMES[reg.idx]}」ではなさそうです。合わせ直すか →`
+      : ok ? '6 色そろいました。下の「この 6 色で読み取りを始める」へ' : `${COLOR_NAMES[reg.idx]} のステッカーを丸に合わせてください（${n} / 6）`;
+    let html = `<p class="reg-text">${stripText}${reg.pending ? ` <button type="button" class="btn warn small" id="reg-force">「${COLOR_NAMES[reg.idx]}」として登録</button>` : ''}</p><div class="reg-row">`;
+    for (let l = 0; l < 6; l++) {
+      const c = reg.colors[l];
+      const preview = !c && l === reg.idx && reg.live ? `rgb(${reg.live.map(Math.round).join(',')})` : (c || 'transparent');
+      html += `<button type="button" class="rs${c ? ' found' : ''}${l === reg.idx ? ' current' : ''}" data-l="${l}"><i style="background:${preview}"></i><span>${COLOR_NAMES[l]}</span>${c ? '<b>✓</b>' : (l === reg.idx ? '<b class="now">▲</b>' : '<b>&nbsp;</b>')}</button>`;
+    }
+    strip.innerHTML = html + '</div>';
+    for (const b of strip.querySelectorAll('.rs')) b.addEventListener('click', () => { const l = Number(b.dataset.l); reg.idx = l; reg.window = []; reg.pending = null; reg.moved = true; renderSwatches(); });
+    const fb = strip.querySelector('#reg-force');
+    if (fb) fb.addEventListener('click', () => { if (reg.pending) registerColor(reg.pending); });
     $('btn-colors-skip').textContent = app.calibrated[app.N] ? '前回の色で始める' : '見本色のまま始める';
   }
   // 毎フレーム: 枠の中央の色 rgb を見て、安定したら登録する
@@ -391,8 +418,10 @@
       labels = (app.calibrating || colorsPhase) ? new Array(N * N).fill(currentFace()) : liveLabels(samples)[currentFace()];
       app.live.exposure = CS.exposureCheck(samples);
       if (colorsPhase && app.mode === 'live') {
+        // 登録用の丸は映像の少し上寄り (下端に重ねる色見本と重ならないように)
         const wctx = drawSourceToWork(src);
-        const c = CS.sampleCenter(wctx, scaled(squareIn(src), wctx.k), 0.16);
+        const ww = src.w * wctx.k, wh = src.h * wctx.k;
+        const c = CS.sampleAt(wctx, ww / 2, wh * REG_Y, Math.min(ww, wh) * 0.045);
         // キューブが枠に入っていないとき (背景だけ) は登録しない
         if (app.live.present === false) { app.reg.window = []; app.reg.live = null; } else registerTick(c);
         renderSwatches();
@@ -403,19 +432,20 @@
     const cell = S / N;
     // 6 色の登録中: 枠の中央に「ここに合わせる」丸を描く
     if (colorsPhase) {
-      const reg = app.reg, rr = S * 0.11;
-      ctx.beginPath(); ctx.arc(X + S / 2, Y + S / 2, rr, 0, Math.PI * 2);
+      const reg = app.reg;
+      const vw = src.w * dr.scale, vh = src.h * dr.scale;
+      const cx = dr.x + vw / 2, cy = dr.y + vh * REG_Y, rr = Math.min(vw, vh) * 0.07;
+      ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2);
       ctx.strokeStyle = reg && reg.pending ? 'rgba(255,120,80,0.95)' : 'rgba(255,255,255,0.95)'; ctx.lineWidth = 3; ctx.stroke();
       if (reg && reg.idx >= 0) {
         ctx.fillStyle = 'rgba(0,0,0,0.55)'; const label = COLOR_NAMES[reg.idx] + ' をここに';
         ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
         const tw = ctx.measureText(label).width + 12;
-        roundRect(ctx, X + S / 2 - tw / 2, Y + S / 2 + rr + 6, tw, 22, 6); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.fillText(label, X + S / 2, Y + S / 2 + rr + 22);
+        roundRect(ctx, cx - tw / 2, cy - rr - 30, tw, 22, 6); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.fillText(label, cx, cy - rr - 14);
         // 登録までの進み具合
-        if (reg.window.length) { ctx.strokeStyle = 'rgba(80,220,120,0.9)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(X + S / 2, Y + S / 2, rr + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, reg.window.length / REG_WINDOW)); ctx.stroke(); }
+        if (reg.window.length) { ctx.strokeStyle = 'rgba(80,220,120,0.9)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy, rr + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, reg.window.length / REG_WINDOW)); ctx.stroke(); }
       }
-      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2; ctx.strokeRect(X, Y, S, S);
       return;
     }
     // 認識した色をマスに重ねる (キャリブレーション中は実測色をそのまま)

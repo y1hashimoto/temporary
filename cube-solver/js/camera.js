@@ -459,9 +459,14 @@
   // 1 面分のライブプレビュー用: パレット(または実測色)に最も近いラベル
   // 枠の中央 (一辺 size×frac の正方形) の中央値色。6 色の登録で「いま合わせているステッカー」の色を取る
   function sampleCenter(ctx, square, frac) {
-    const w = Math.max(2, square.size * (frac || 0.2));
-    const x0 = Math.round(square.x + (square.size - w) / 2), y0 = Math.round(square.y + (square.size - w) / 2);
-    const d = ctx.getImageData(x0, y0, Math.round(w), Math.round(w)).data;
+    const w = square.size * (frac || 0.2);
+    return sampleAt(ctx, square.x + square.size / 2, square.y + square.size / 2, w / 2);
+  }
+  // 点 (cx, cy) を中心とした一辺 2×half の正方形の中央値色
+  function sampleAt(ctx, cx, cy, half) {
+    const w = Math.max(2, Math.round(half * 2));
+    const x0 = Math.max(0, Math.round(cx - half)), y0 = Math.max(0, Math.round(cy - half));
+    const d = ctx.getImageData(x0, y0, w, w).data;
     const r = [], g = [], b = [];
     for (let i = 0; i < d.length; i += 4) { r.push(d[i]); g.push(d[i + 1]); b.push(d[i + 2]); }
     const med = v => { v.sort((p, q) => p - q); return v[v.length >> 1]; };
@@ -525,5 +530,5 @@
     this.video.srcObject = null;
   };
 
-  root.ColorScan = { rgbToLab, labDist, hexToRgb, rgbToHex, sampleGrid, sampleCenter, plausibleAs, paletteCheck, classify, classifyPartial, calibrate, autoFit, exposureCheck, nearestLabels, CameraFeed, isoHexagon, ISO_VIEWS, isoCells, samplePoints };
+  root.ColorScan = { rgbToLab, labDist, hexToRgb, rgbToHex, sampleGrid, sampleCenter, sampleAt, plausibleAs, paletteCheck, classify, classifyPartial, calibrate, autoFit, exposureCheck, nearestLabels, CameraFeed, isoHexagon, ISO_VIEWS, isoCells, samplePoints };
 })(typeof self !== 'undefined' ? self : globalThis);
