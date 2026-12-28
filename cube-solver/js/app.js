@@ -977,13 +977,12 @@
     }
     if (curEl && curEl.scrollIntoView) { try { curEl.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* ignore */ } }
     $('btn-prev').disabled = i <= 0; $('btn-first').disabled = i <= 0;
-    $('btn-next').disabled = i >= total; $('btn-last').disabled = i >= total;
+    $('btn-next').disabled = i >= total;
   }
   $('btn-play').addEventListener('click', () => { if (player.playing) pause(); else play(); });
   $('btn-next').addEventListener('click', () => { pause(); stepForward(); });
   $('btn-prev').addEventListener('click', () => stepBack());
   $('btn-first').addEventListener('click', () => jumpTo(0));
-  $('btn-last').addEventListener('click', () => jumpTo(player.moves.length));
   $('btn-restart').addEventListener('click', () => jumpTo(0));
   $('btn-another').addEventListener('click', () => { pause(); showView('home'); });
   $('speed').addEventListener('input', () => { /* 次の手から反映 */ });
