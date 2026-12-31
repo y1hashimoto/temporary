@@ -35,7 +35,7 @@ def setup_logging(log_dir: Path) -> None:
 def check(cfg) -> int:
     ok = True
     print("=== 接続チェック ===")
-    print(f"モデル: {cfg.model} / effort: {cfg.effort} / 予算: ${cfg.budget_usd}")
+    print(f"モデル: {cfg.model} / effort: {cfg.effort} / 予算: 全期間 ${cfg.budget_usd} / 1日 {cfg.daily_budget_jpy:,.0f}円")
     print("Claude API キー:", "あり" if cfg.anthropic_api_key else "なし ← config.yaml か環境変数 ANTHROPIC_API_KEY に設定")
     ok &= bool(cfg.anthropic_api_key)
     if cfg.stt_backend == "openai":
@@ -104,7 +104,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     rcon.command("gamerule sendCommandFeedback false")
     rcon.command("gamerule commandBlockOutput false")
-    game = GameState(cfg.player_name, legacy_nbt=cfg.legacy_nbt)
+    state_path = BASE / cfg.log_dir / "world_state.json"
+    game = GameState.load(state_path, cfg.player_name, legacy_nbt=cfg.legacy_nbt)
+    if game.treasures or game.structures:
+        print(f"前回の記録を読み込みました（建物 {len(game.structures)} 件、宝箱 {len(game.treasures)} 個）")
 
     # --- 音声出力 -----------------------------------------------------------
     from .tts import PrintTTS, make_tts
@@ -127,7 +130,12 @@ def main(argv: list[str] | None = None) -> int:
     # --- 頭脳 ---------------------------------------------------------------
     from .brain import Brain
 
-    costs = CostTracker(cfg.model, cfg.budget_usd, path=BASE / cfg.log_dir / "costs.json")
+    costs = CostTracker(cfg.model, cfg.budget_usd, path=BASE / cfg.log_dir / "costs.json",
+                        daily_budget_jpy=cfg.daily_budget_jpy, usd_to_jpy=cfg.usd_to_jpy)
+    if costs.over_daily_budget:
+        print(f"今日の上限（{cfg.daily_budget_jpy:,.0f}円）に達しているため、今日は AI を使えません。")
+        print(costs.summary())
+        return 1
     brain = Brain(cfg, rcon, game, costs, on_status=say, memory_path=BASE / cfg.memory_file)
 
     # --- 音声入力 -----------------------------------------------------------
@@ -168,7 +176,10 @@ def main(argv: list[str] | None = None) -> int:
     print("=" * 60)
     print(f"  {cfg.assistant_name} を起動しました。終わるときは Ctrl+C か「おわり」と言ってね。")
     print("=" * 60)
-    greeting = brain.respond("（こんにちは）", system_note="ゲーム開始。元気にあいさつして、何を作りたいか聞いて。")
+    note = "ゲーム開始。元気にあいさつして、何を作りたいか聞いて。"
+    if game.treasures or game.structures:
+        note = "ゲーム再開。前に建てた物やまだ見つかっていない宝箱があれば触れつつ、元気にあいさつして、今日は何をしたいか聞いて。"
+    greeting = brain.respond("（こんにちは）", system_note=note)
     say(greeting)
 
     try:
@@ -195,13 +206,18 @@ def main(argv: list[str] | None = None) -> int:
                 reply = "あれ、ちょっと調子が悪いみたい。もう一回言ってくれる？"
                 print(f"  (エラー: {e})")
             say(reply)
+            game.save(state_path)
             print(f"  ⏱ {time.time() - t0:.1f}s | 💰 {costs.summary()}")
-            if costs.over_budget:
-                print("予算の上限に達したので AI を止めます。")
+            if costs.over_daily_budget:
+                print(f"今日の上限（{cfg.daily_budget_jpy:,.0f}円）に達したので AI を止めます。明日また遊べます。")
+                break
+            if costs.over_total_budget:
+                print("全期間の予算の上限に達したので AI を止めます。")
                 break
     except KeyboardInterrupt:
         print("\n終了します。")
     finally:
+        game.save(state_path)
         print("\n" + costs.summary())
         rcon.close()
     return 0

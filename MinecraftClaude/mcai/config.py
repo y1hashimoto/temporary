@@ -17,7 +17,9 @@ class Config:
     model: str = "claude-opus-5-6"
     effort: str = "high"             # low / medium / high / xhigh / max
     max_tokens: int = 16000
-    budget_usd: float = 60.0         # これを超えたら AI 呼び出しを止める（約 1 万円）
+    budget_usd: float = 60.0         # 全期間の上限(ドル)。超えたら AI 呼び出しを止める（約 1 万円）
+    daily_budget_jpy: float = 2000   # 1 日あたりの上限(円)。0 なら上限なし
+    usd_to_jpy: float = 155.0        # 円換算レート
     assistant_name: str = "マイン"
     child_name: str = ""             # 空なら AI が聞く
 

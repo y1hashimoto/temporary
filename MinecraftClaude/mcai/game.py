@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import math
 import re
+from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -157,6 +158,31 @@ class GameState:
         payload = json.dumps([{"text": f"<{speaker}> ", "color": "aqua"}, {"text": text, "color": "white"}],
                              ensure_ascii=False)
         rcon.command(f"tellraw {self.player} {payload}")
+
+    # ---- 保存と読み込み（翌日も宝箱や建物を覚えておく） --------------------
+    def save(self, path: Path) -> None:
+        data = {
+            "player": self.player,
+            "next_id": self._next_id,
+            "treasures": [t.__dict__ for t in self.treasures],
+            "structures": self.structures,
+        }
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+
+    @classmethod
+    def load(cls, path: Path, player: str, legacy_nbt: bool = False) -> "GameState":
+        g = cls(player, legacy_nbt=legacy_nbt)
+        if not path.exists():
+            return g
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return g
+        g.treasures = [Treasure(**t) for t in data.get("treasures", [])]
+        g.structures = data.get("structures", [])
+        g._next_id = int(data.get("next_id", len(g.treasures) + 1))
+        return g
 
     # ---- 状態の要約（AI に渡す） ----------------------------------------
     def summary(self) -> str:

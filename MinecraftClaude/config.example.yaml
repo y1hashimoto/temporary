@@ -5,7 +5,9 @@
 anthropic_api_key: "sk-ant-..."     # https://platform.claude.com/ で発行した API キー
 model: "claude-opus-5-6"             # 高性能。費用を抑えるなら "claude-sonnet-5-6"
 effort: "high"                       # 考える深さ: low / medium / high / xhigh
-budget_usd: 60                       # この金額(ドル)を超えたら AI を止める（60 ドル ≒ 9,300 円）
+budget_usd: 60                       # 全期間の上限(ドル)。超えたら AI を止める（60 ドル ≒ 9,300 円）
+daily_budget_jpy: 2000               # 1 日あたりの上限(円)。超えたらその日は AI が止まる。0 なら上限なし
+usd_to_jpy: 155                      # 円換算のレート
 assistant_name: "マイン"             # AI の名前（お孫さんに決めてもらってもOK）
 child_name: ""                       # お孫さんの呼び名。空なら AI が最初に聞きます
 

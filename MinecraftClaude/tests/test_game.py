@@ -85,3 +85,18 @@ result['top'] = (ox, oy + 1, oz)
         run_build_code("import os", World(), structures, (0, 0, 0))
     with pytest.raises(Exception):
         run_build_code("open('x')", World(), structures, (0, 0, 0))
+
+
+def test_state_save_and_load(tmp_path):
+    fake = FakeRcon()
+    g = GameState("Taro")
+    g.place_treasure(fake, 1, 64, 2, "海賊の宝", "北の塔", [{"id": "diamond", "count": 3}])
+    g.structures.append({"name": "お城", "kind": "castle", "center": (0, 63, 30), "info": {}})
+    path = tmp_path / "state.json"
+    g.save(path)
+    g2 = GameState.load(path, "Taro")
+    assert len(g2.treasures) == 1 and g2.treasures[0].name == "海賊の宝" and not g2.treasures[0].found
+    assert g2.structures[0]["name"] == "お城"
+    t = g2.place_treasure(fake, 5, 64, 5, "二つ目", "", [])
+    assert t.id == 2
+    assert GameState.load(tmp_path / "missing.json", "Taro").treasures == []

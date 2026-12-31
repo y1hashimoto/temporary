@@ -227,8 +227,10 @@ class Brain:
     # ---- 会話 -----------------------------------------------------------
     def respond(self, user_text: str, system_note: str = "") -> str:
         """子どもの発言（文字起こし済み）を受け取り、話す言葉を返す。"""
-        if self.costs.over_budget:
-            return "きょうはここまでにしよう。また今度いっしょに遊ぼうね。"
+        if self.costs.over_daily_budget:
+            return "きょうの分はおしまい！明日またいっしょに遊ぼうね。"
+        if self.costs.over_total_budget:
+            return "いっぱい遊んだね。今回はここまでにしよう。また今度ね。"
         state = self.game.summary()
         content = f"[状態]\n{state}\n"
         if system_note:
