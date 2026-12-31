@@ -1,0 +1,38 @@
+# MinecraftClaude の設定ファイル
+# このファイルを config.yaml という名前でコピーして、値を書き換えてください。
+
+# ===== Claude（AI の頭脳）=====
+anthropic_api_key: "sk-ant-..."     # https://platform.claude.com/ で発行した API キー
+model: "claude-opus-5-6"             # 高性能。費用を抑えるなら "claude-sonnet-5-6"
+effort: "high"                       # 考える深さ: low / medium / high / xhigh
+budget_usd: 60                       # この金額(ドル)を超えたら AI を止める（60 ドル ≒ 9,300 円）
+assistant_name: "マイン"             # AI の名前（お孫さんに決めてもらってもOK）
+child_name: ""                       # お孫さんの呼び名。空なら AI が最初に聞きます
+
+# ===== Minecraft サーバー =====
+rcon_host: "127.0.0.1"
+rcon_port: 25575
+rcon_password: "claude123"           # server.properties の rcon.password と同じにする
+player_name: ""                      # お孫さんの Minecraft のプレイヤー名（必須）
+legacy_nbt: false                    # サーバーが 1.20.4 以前なら true
+
+# ===== 音声認識（聞き取り）=====
+stt_backend: "openai"                # openai（高精度・有料） / local（faster-whisper・無料） / none（キーボード入力）
+openai_api_key: "sk-..."             # https://platform.openai.com/ で発行（stt_backend が openai のとき）
+stt_model: "gpt-4o-transcribe"       # または "whisper-1"
+local_whisper_model: "large-v3-turbo"
+push_to_talk_key: "right ctrl"       # このキーを押している間だけ聞く（例: "right ctrl", "f8", "caps lock"）
+hands_free: false                    # true にすると、声を検知して自動で聞く（ヘッドセット推奨）
+silence_seconds: 1.2
+max_record_seconds: 20
+
+# ===== 音声合成（読み上げ）=====
+tts_backend: "voicevox"              # voicevox / sapi（Windows 標準音声） / none
+voicevox_url: "http://127.0.0.1:50021"
+voicevox_speaker: 3                  # 3=ずんだもん 2=四国めたん 8=春日部つむぎ 13=青山龍星 14=冥鳴ひまり
+voicevox_speed: 1.05
+show_subtitles: true                 # ゲーム画面のチャットにも AI の言葉を表示する
+
+# ===== その他 =====
+memory_file: "memory.md"             # AI が覚えておくメモ
+log_dir: "logs"

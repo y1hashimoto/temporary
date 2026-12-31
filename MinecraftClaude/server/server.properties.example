@@ -1,0 +1,20 @@
+# MinecraftClaude 用のサーバー設定（お孫さんが安全に遊べる設定）
+# 初回起動時に server.properties としてコピーされます。
+enable-rcon=true
+rcon.port=25575
+rcon.password=claude123
+broadcast-rcon-to-ops=false
+gamemode=creative
+difficulty=peaceful
+level-type=minecraft\:flat
+level-name=claude_world
+generate-structures=false
+spawn-protection=0
+max-players=5
+online-mode=true
+motd=Claude to issho ni asobu sekai
+view-distance=12
+simulation-distance=8
+allow-flight=true
+enable-command-block=true
+pvp=false

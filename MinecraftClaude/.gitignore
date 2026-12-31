@@ -1,0 +1,19 @@
+# 秘密情報・個人データ
+config.yaml
+memory.md
+logs/
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# Minecraft サーバーの実体（jar と世界データは配布しない）
+server/*.jar
+server/world*/
+server/claude_world/
+server/logs/
+server/libraries/
+server/versions/
+server/*.json
+server/*.txt
+server/server.properties
